@@ -13,8 +13,8 @@ assert find_spec("papilio.modules") is None
 assert AppConfig().modules == []
 assert "papilio_projection_versions" not in SQLModel.metadata.tables
 bootstrap = Bootstrapper()
-bootstrap.boot_sqlmodels()
-bootstrap.boot_sqlmodels()
+bootstrap.load_models()
+bootstrap.load_models()
 assert not SQLModel.metadata.tables
 assert bootstrap.boot_providers() == []
 assert bootstrap.boot_routers() == []
@@ -25,20 +25,18 @@ assert "papilio.tasks.projection.broker" not in sys.modules
 
 def test_explicit_table_name_preserves_default_convention():
     script = """
-from typing import ClassVar
-from papilio.infra.db.schema.entity import PersistenceEntity
-from papilio.infra.db.table import BaseTable
+from papilio.infra.db.models import Record
 
-class MediaTable(PersistenceEntity, BaseTable, table=True):
-    table_name: ClassVar[str | None] = "tbl_media"
+class Media(Record, table=True):
+    __tablename__ = "tbl_media"
 
-class ProductCategoryTable(PersistenceEntity, BaseTable, table=True):
+class ProductCategory(Record, table=True):
     pass
 
-assert MediaTable.__table__.name == "tbl_media"
-assert ProductCategoryTable.__table__.name == "tbl_product_categories"
-assert "table_name" not in MediaTable.model_fields
-assert "table_name" not in MediaTable.__table__.c
-assert BaseTable.table_name is None
+assert Media.__table__.name == "tbl_media"
+assert ProductCategory.__table__.name == "tbl_product_categories"
+assert "table_name" not in Media.model_fields
+assert "table_name" not in Media.__table__.c
+
 """
     subprocess.run([sys.executable, "-c", script], check=True)

@@ -6,7 +6,7 @@ Single-underscore methods are protected extension tools. For inherited methods, 
 
 Shared implementations: [repository base](repository-base.md). Abstract obligations: [backend contracts](contracts.md).
 
-## `papilio.infra.db.repositories.backends.oracle`
+## `papilio.infra.db.repos.oracle`
 
 ### `OracleReader`
 
@@ -17,10 +17,10 @@ class OracleReader(Reader[OracleUnitOfWork], OracleReaderContract):
         ...
 ```
 
-### `OracleRepository`
+### `OracleRepo`
 
 ```python
-class OracleRepository[T: BaseEntity](Repository[T, OracleUnitOfWork], OracleRepositoryContract[T]):
+class OracleRepo[T: Model](Repo[T, OracleUnitOfWork], OracleRepoContract[T]):
 
     def __init__(self, uow: OracleUnitOfWork):
         ...
@@ -35,10 +35,10 @@ class OracleRepository[T: BaseEntity](Repository[T, OracleUnitOfWork], OracleRep
         ...
 ```
 
-### `OracleIdentifiedRepository`
+### `OracleIdRepo`
 
 ```python
-class OracleIdentifiedRepository[T: IdentifiedEntity](OracleRepository[T], IdentifiedRepository[T, OracleUnitOfWork], OracleIdentifiedRepositoryContract[T]):
+class OracleIdRepo[T: IdModel](OracleRepo[T], IdRepo[T, OracleUnitOfWork], OracleIdRepoContract[T]):
 
     async def remove_by_id(self, id: int) -> T | None:
         ...
@@ -62,16 +62,16 @@ class OracleIdentifiedRepository[T: IdentifiedEntity](OracleRepository[T], Ident
         ...
 ```
 
-### `OracleTimestampRepository`
+### `OracleTimedRepo`
 
 ```python
-class OracleTimestampRepository[T: TimestampEntity](OracleRepository[T], TimestampRepository[T, OracleUnitOfWork], OracleTimestampRepositoryContract[T]):
+class OracleTimedRepo[T: TimedModel](OracleRepo[T], TimedRepo[T, OracleUnitOfWork], OracleTimedRepoContract[T]):
     ...
 ```
 
-### `OraclePersistenceRepository`
+### `OracleRecordRepo`
 
 ```python
-class OraclePersistenceRepository[T: PersistenceEntity](OracleIdentifiedRepository[T], OracleTimestampRepository[T], PersistenceRepository[T, OracleUnitOfWork], OraclePersistenceRepositoryContract[T]):
+class OracleRecordRepo[T: Record](OracleIdRepo[T], OracleTimedRepo[T], RecordRepo[T, OracleUnitOfWork], OracleRecordRepoContract[T]):
     ...
 ```

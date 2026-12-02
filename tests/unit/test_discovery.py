@@ -10,7 +10,7 @@ from papilio.core.bootstrap import Bootstrapper
 @pytest.mark.parametrize(
     "method,path",
     [
-        ("boot_sqlmodels", "infra/tables.py"),
+        ("load_models", "domain/db.py"),
         ("boot_providers", "providers.py"),
         ("boot_documents", "domain/documents.py"),
     ],

@@ -19,27 +19,26 @@ from pathlib import Path
 from sqlalchemy import case, event, func, insert, literal, select, text, update
 
 from papilio.infra.db.connection import DBConnection
-from papilio.infra.db.repositories.backends.mariadb import (
-    MariaDBIdentifiedRepository,
+from papilio.infra.db.models import IdModel
+from papilio.infra.db.repos.mariadb import (
+    MariaDBIdRepo,
 )
-from papilio.infra.db.repositories.backends.mssql import (
-    MSSQLIdentifiedRepository,
+from papilio.infra.db.repos.mssql import (
+    MSSQLIdRepo,
 )
-from papilio.infra.db.repositories.backends.mysql import (
-    MySQLIdentifiedRepository,
+from papilio.infra.db.repos.mysql import (
+    MySQLIdRepo,
 )
-from papilio.infra.db.repositories.backends.oracle import (
-    OracleIdentifiedRepository,
+from papilio.infra.db.repos.oracle import (
+    OracleIdRepo,
 )
-from papilio.infra.db.repositories.backends.postgresql import (
-    PGIdentifiedRepository,
+from papilio.infra.db.repos.postgresql import (
+    PGIdRepo,
 )
-from papilio.infra.db.repositories.backends.sqlite import (
-    SQLiteIdentifiedRepository,
+from papilio.infra.db.repos.sqlite import (
+    SQLiteIdRepo,
 )
-from papilio.infra.db.schema.entity import IdentifiedEntity
 from papilio.infra.db.schema.fields import CharField, IntField
-from papilio.infra.db.table import BaseTable
 from papilio.infra.db.tools.read import fetch_page
 from papilio.infra.db.uow import (
     MariaDBUnitOfWork,
@@ -51,24 +50,22 @@ from papilio.infra.db.uow import (
 )
 
 
-class RecordEntity(IdentifiedEntity):
+class Record(IdModel, table=True):
+    __tablename__ = "papilio_bench_records"
+
     code: str = CharField(64, unique=True)
     quantity: int = IntField(default=0)
     amount: int = IntField(default=0)
     category: int = IntField(default=0, index=True)
 
 
-class Record(RecordEntity, BaseTable, table=True):
-    __tablename__ = "papilio_bench_records"
-
-
 BACKENDS = {
-    "postgresql": (PGIdentifiedRepository, PGUnitOfWork),
-    "mysql": (MySQLIdentifiedRepository, MySQLUnitOfWork),
-    "mariadb": (MariaDBIdentifiedRepository, MariaDBUnitOfWork),
-    "sqlite": (SQLiteIdentifiedRepository, SQLiteUnitOfWork),
-    "oracle": (OracleIdentifiedRepository, OracleUnitOfWork),
-    "mssql": (MSSQLIdentifiedRepository, MSSQLUnitOfWork),
+    "postgresql": (PGIdRepo, PGUnitOfWork),
+    "mysql": (MySQLIdRepo, MySQLUnitOfWork),
+    "mariadb": (MariaDBIdRepo, MariaDBUnitOfWork),
+    "sqlite": (SQLiteIdRepo, SQLiteUnitOfWork),
+    "oracle": (OracleIdRepo, OracleUnitOfWork),
+    "mssql": (MSSQLIdRepo, MSSQLUnitOfWork),
 }
 COUNTS = {"mysql", "mariadb"}
 C = Record.__table__.c
@@ -145,8 +142,8 @@ async def main(args):
     dsn = os.environ[f"FASTAMU_BENCH_{backend.upper()}"]
     base, factory = BACKENDS[backend]
 
-    class Repository(base[RecordEntity]):
-        table = Record
+    class Repo(base[Record]):
+        model = Record
 
     db = DBConnection(dsn, 8, 0, 30, 1800, uow_factory=factory)
     if backend == "oracle":
@@ -247,7 +244,7 @@ async def main(args):
                     measured.update(active=True, queries=[], driver_ms=[])
                     start = time.perf_counter()
                     try:
-                        result = await operations[name](Repository(unit))
+                        result = await operations[name](Repo(unit))
                         elapsed = (time.perf_counter() - start) * 1000
                         measured["active"] = False
                         await verify(unit, result)
@@ -322,13 +319,13 @@ async def main(args):
         print(f"{backend}: seeded {args.rows} rows", flush=True)
         for size in () if args.concurrency_only else args.batches:
             data = [
-                RecordEntity.patch(id=key, quantity=17, amount=29)
+                Record.patch(id=key, quantity=17, amount=29)
                 for key in ids[:size]
             ]
             build = {}
             for method in ("grid", "case"):
                 started = time.perf_counter()
-                stmt = update_stmt(Repository(None), backend, data, method)
+                stmt = update_stmt(Repo(None), backend, data, method)
                 compiled = stmt.compile(dialect=db.engine.dialect)
                 build[method] = {
                     "build_compile_ms": round(
@@ -385,7 +382,7 @@ async def main(args):
         if backend == "mysql" and not args.concurrency_only:
             for size in args.batches:
                 data = [
-                    RecordEntity(
+                    Record(
                         code=f"insert-{i}", quantity=17, amount=29, category=2
                     )
                     for i in range(size)
@@ -517,12 +514,10 @@ async def main(args):
                         await unit.execute(select(1))
                         await barrier.wait()
                         data = [
-                            RecordEntity.patch(id=key, quantity=50, amount=50)
+                            Record.patch(id=key, quantity=50, amount=50)
                             for key in ids[index * 100 : (index + 1) * 100]
                         ]
-                        await run_update(
-                            Repository(unit), backend, data, method
-                        )
+                        await run_update(Repo(unit), backend, data, method)
                         await unit.commit()
 
                 await asyncio.gather(*(warm(i) for i in range(workers)))
@@ -534,7 +529,7 @@ async def main(args):
                     await gate.wait()
                     for turn in range(10):
                         data = [
-                            RecordEntity.patch(
+                            Record.patch(
                                 id=key, quantity=turn + 2, amount=turn + 3
                             )
                             for key in ids[index * 100 : (index + 1) * 100]
@@ -543,7 +538,7 @@ async def main(args):
                         try:
                             async with db.uow() as unit:
                                 result = await run_update(
-                                    Repository(unit), backend, data, method
+                                    Repo(unit), backend, data, method
                                 )
                                 assert (
                                     result == 100

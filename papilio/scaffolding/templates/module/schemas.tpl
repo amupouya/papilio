@@ -1,7 +1,9 @@
-from <<PKG>>.<<M>>.domain.entities import <<P>>Model
+from datetime import datetime
+
+from papilio.schemas.outputs import BaseOutput
 
 
-class <<P>>Out(<<P>>Model):
-    # subclasses the model, so the fields are declared once; narrow or add
-    # here for what the wire should actually carry
-    pass
+class <<P>>Out(BaseOutput):
+    id: int
+    created_at: datetime | None
+    updated_at: datetime | None

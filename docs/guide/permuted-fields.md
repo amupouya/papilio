@@ -8,11 +8,11 @@ identity, select a primary key, or require a special entity/repository/output.
 ## Declare a field
 
 ```python
-from papilio.infra.db.schema.entity import BaseEntity
+from papilio.infra.db.models import Model
 from papilio.infra.db.schema.fields import IDField
 from papilio.infra.db.schema.postgresql import PermutedBigIntField
 
-class Ticket(BaseEntity, table=True):
+class Ticket(Model, table=True):
     id: int = IDField()
     code: int = PermutedBigIntField(digits=8, unique=True)
 ```
@@ -25,22 +25,18 @@ defaults are rejected because this field owns generation.
 For the existing ready-to-use repositories, override the normal `id` field:
 
 ```python
-from papilio.infra.db.repositories.backends.postgresql import PGPersistenceRepository
-from papilio.infra.db.schema.entity import PersistenceEntity
-from papilio.infra.db.table import BaseTable
+from papilio.infra.db.repos.postgresql import PGRecordRepo
+from papilio.infra.db.models import Record
 
-class ProductModel(PersistenceEntity):
+class Product(Record, table=True):
     id: int = PermutedBigIntField(digits=10, primary_key=True)
     title: str
 
-class ProductTable(ProductModel, BaseTable, table=True):
-    pass
-
-class ProductRepository(PGPersistenceRepository[ProductModel]):
-    table = ProductTable
+class ProductRepo(PGRecordRepo[Product]):
+    model = Product
 ```
 
-`IdentifiedEntity` / `PGIdentifiedRepository` work the same way without timestamps.
+`IdModel` / `PGIdRepo` work the same way without timestamps.
 Ordinary `create`, `bulk_create`, `get_by_id(s)`, `update_by_id(s)`, deletion and
 upsert operations retain their contracts. INSERT RETURNING obtains the actual ID;
 there is no decoding or extra lookup. Foreign keys store that same value. Use an

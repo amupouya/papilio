@@ -40,13 +40,13 @@ Using the product module from the tutorial:
 ```python
 from dishka import Provider, Scope, provide
 from shop.modules.products.app.services import ProductService
-from shop.modules.products.infra.repository import ProductRepository
+from shop.modules.products.infra.repo import ProductRepo
 from shop.modules.products.interfaces import IProductService
 
 
 class ProductProvider(Provider):
     scope = Scope.REQUEST
-    repository = provide(ProductRepository)
+    repository = provide(ProductRepo)
     service = provide(ProductService, provides=IProductService)
 ```
 

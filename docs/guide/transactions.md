@@ -10,7 +10,7 @@ Given an existing connection, repository and valid input:
 from papilio.infra.db.transaction import transaction
 
 async with connection.uow() as uow:
-    repo = ProductRepository(uow)
+    repo = ProductRepo(uow)
     async with transaction(uow):
         product = await repo.create(data)
 ```
@@ -24,7 +24,7 @@ from papilio.infra.db.tools.decorators import transactional
 
 
 class StockService:
-    def __init__(self, repo: ProductRepository):
+    def __init__(self, repo: ProductRepo):
         self.repo = repo
 
     @transactional

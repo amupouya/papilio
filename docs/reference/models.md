@@ -210,12 +210,12 @@ def ForeignKeyField(target: str, *, ondelete: str | None=None, **options: Unpack
     ...
 ```
 
-## `papilio.infra.db.schema.entity`
+## `papilio.infra.db.models`
 
-### `BaseEntity`
+### `Model`
 
 ```python
-class BaseEntity(SQLModel):
+class Model(AsyncAttrs, SQLModel):
     def to_dict(self, *, exclude_unset: bool=False) -> dict[str, Any]:
         ...
 
@@ -254,43 +254,34 @@ class BaseEntity(SQLModel):
         ...
 ```
 
-### `IdentifiedEntity`
+### `IdModel`
 
 ```python
-class IdentifiedEntity(BaseEntity):
+class IdModel(Model):
     id: int = IDField()
     def to_row(self, *, exclude_unset: bool = True) -> dict[str, Any]: ...
     def to_changes(self) -> dict[str, Any]:
         ...
 ```
 
-### `TimestampEntity`
+### `TimedModel`
 
 ```python
-class TimestampEntity(BaseEntity):
+class TimedModel(Model):
     created_at: datetime | None = TimestampField(default=None, server_default=func.current_timestamp())
     updated_at: datetime | None = TimestampField(default=None, server_default=func.current_timestamp(), onupdate=dates.utc_now)
 ```
 
-### `VersionEntity`
+### `Versioned`
 
 ```python
-class VersionEntity(BaseEntity):
+class Versioned(Model):
     version_num: int | None = VersionField(default=None, server_default=text('1'))
 ```
 
-### `PersistenceEntity`
+### `Record`
 
 ```python
-class PersistenceEntity(IdentifiedEntity, TimestampEntity):
-    ...
-```
-
-## `papilio.infra.db.table`
-
-### `BaseTable`
-
-```python
-class BaseTable(AsyncAttrs, SQLModel):
+class Record(IdModel, TimedModel):
     ...
 ```

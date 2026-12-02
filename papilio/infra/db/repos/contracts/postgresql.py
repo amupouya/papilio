@@ -9,18 +9,18 @@ from sqlalchemy.dialects.postgresql import Insert
 from sqlalchemy.sql.dml import Update
 from sqlalchemy.sql.elements import ColumnClause
 
-from papilio.infra.db.repositories.contracts.base import (
-    IdentifiedRepositoryContract,
-    PersistenceRepositoryContract,
-    ReaderContract,
-    RepositoryContract,
-    TimestampRepositoryContract,
+from papilio.infra.db.models import (
+    IdModel,
+    Model,
+    Record,
+    TimedModel,
 )
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    IdentifiedEntity,
-    PersistenceEntity,
-    TimestampEntity,
+from papilio.infra.db.repos.contracts.base import (
+    IdRepoContract,
+    ReaderContract,
+    RecordRepoContract,
+    RepoContract,
+    TimedRepoContract,
 )
 from papilio.infra.db.uow import PGUnitOfWork
 from papilio.schemas.results import PagedType
@@ -31,7 +31,7 @@ class PGReaderContract(ReaderContract[PGUnitOfWork]):
     def __init__(self, uow: PGUnitOfWork) -> None: ...
 
 
-class PGRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class PGRepoContract[T: Model](RepoContract[T]):
     @abstractmethod
     async def create(self, data: T) -> T: ...
 
@@ -149,9 +149,7 @@ class PGRepositoryContract[T: BaseEntity](RepositoryContract[T]):
     async def remove(self, where: ColumnElement[bool]) -> Sequence[T]: ...
 
 
-class PGIdentifiedRepositoryContract[T: IdentifiedEntity](
-    PGRepositoryContract[T], IdentifiedRepositoryContract[T]
-):
+class PGIdRepoContract[T: IdModel](PGRepoContract[T], IdRepoContract[T]):
     @abstractmethod
     async def remove_by_id(self, id: int) -> T | None: ...
 
@@ -172,13 +170,13 @@ class PGIdentifiedRepositoryContract[T: IdentifiedEntity](
     async def update_row_by_id(self, id: int, data: T) -> T | None: ...
 
 
-class PGTimestampRepositoryContract[T: TimestampEntity](
-    PGRepositoryContract[T], TimestampRepositoryContract[T]
+class PGTimedRepoContract[T: TimedModel](
+    PGRepoContract[T], TimedRepoContract[T]
 ): ...
 
 
-class PGPersistenceRepositoryContract[T: PersistenceEntity](
-    PGIdentifiedRepositoryContract[T],
-    PGTimestampRepositoryContract[T],
-    PersistenceRepositoryContract[T],
+class PGRecordRepoContract[T: Record](
+    PGIdRepoContract[T],
+    PGTimedRepoContract[T],
+    RecordRepoContract[T],
 ): ...

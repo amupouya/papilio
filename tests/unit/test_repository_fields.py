@@ -8,21 +8,20 @@ from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
 
 from papilio.infra.db.connection import DBConnection
-from papilio.infra.db.repositories.backends.mariadb import (
-    MariaDBIdentifiedRepository,
+from papilio.infra.db.models import IdModel
+from papilio.infra.db.repos.mariadb import (
+    MariaDBIdRepo,
 )
-from papilio.infra.db.repositories.backends.mysql import (
-    MySQLIdentifiedRepository,
+from papilio.infra.db.repos.mysql import (
+    MySQLIdRepo,
 )
-from papilio.infra.db.repositories.backends.postgresql import (
-    PGIdentifiedRepository,
+from papilio.infra.db.repos.postgresql import (
+    PGIdRepo,
 )
-from papilio.infra.db.repositories.backends.sqlite import (
-    SQLiteIdentifiedRepository,
+from papilio.infra.db.repos.sqlite import (
+    SQLiteIdRepo,
 )
-from papilio.infra.db.schema.entity import IdentifiedEntity
 from papilio.infra.db.schema.fields import CharField, IntField, JSONField
-from papilio.infra.db.table import BaseTable
 from papilio.infra.db.uow import (
     MariaDBUnitOfWork,
     MySQLUnitOfWork,
@@ -31,7 +30,7 @@ from papilio.infra.db.uow import (
 )
 
 
-class FieldMappingEntity(IdentifiedEntity):
+class FieldMapping(IdModel, table=True):
     code: str = CharField(40, unique=True, db_column="external_code")
     amount: int = IntField(default=0, db_column="stored_amount")
     payload: dict | None = JSONField(
@@ -45,17 +44,13 @@ class FieldMappingEntity(IdentifiedEntity):
     )
 
 
-class FieldMappingTable(FieldMappingEntity, BaseTable, table=True):
-    pass
-
-
 @pytest.fixture(
     params=[
-        ("sqlite", SQLiteUnitOfWork, SQLiteIdentifiedRepository),
-        ("mysql-orm", MySQLUnitOfWork, MySQLIdentifiedRepository),
-        ("postgresql", PGUnitOfWork, PGIdentifiedRepository),
-        ("mysql", MySQLUnitOfWork, MySQLIdentifiedRepository),
-        ("mariadb", MariaDBUnitOfWork, MariaDBIdentifiedRepository),
+        ("sqlite", SQLiteUnitOfWork, SQLiteIdRepo),
+        ("mysql-orm", MySQLUnitOfWork, MySQLIdRepo),
+        ("postgresql", PGUnitOfWork, PGIdRepo),
+        ("mysql", MySQLUnitOfWork, MySQLIdRepo),
+        ("mariadb", MariaDBUnitOfWork, MariaDBIdRepo),
     ]
 )
 async def field_store(request, tmp_path):
@@ -70,38 +65,32 @@ async def field_store(request, tmp_path):
             f"Set PAPILIO_TEST_{backend.upper()} for live backend tests"
         )
 
-    class Repository(repo_type[FieldMappingEntity]):
-        table = FieldMappingTable
+    class Repo(repo_type[FieldMapping]):
+        model = FieldMapping
 
     db = DBConnection(dsn, 1, 0, 5, 1800, uow_factory=unit_type)
     created = False
     try:
         async with db.engine.begin() as connection:
-            await connection.run_sync(FieldMappingTable.__table__.create)
+            await connection.run_sync(FieldMapping.__table__.create)
             created = True
         async with db.uow() as unit:
-            yield SimpleNamespace(
-                backend=backend, repo=Repository(unit), unit=unit
-            )
+            yield SimpleNamespace(backend=backend, repo=Repo(unit), unit=unit)
     finally:
         if created:
             async with db.engine.begin() as connection:
-                await connection.run_sync(FieldMappingTable.__table__.drop)
+                await connection.run_sync(FieldMapping.__table__.drop)
         await db.dispose()
 
 
 async def test_create_preserves_json_null_and_sql_null(field_store):
     repo, unit = field_store.repo, field_store.unit
-    await repo.create(
-        FieldMappingEntity(code="one", payload=None, sql_payload=None)
-    )
+    await repo.create(FieldMapping(code="one", payload=None, sql_payload=None))
     data = [
-        FieldMappingEntity(code="two", payload=None, sql_payload=None),
-        FieldMappingEntity(
-            code="three", payload={"ok": True}, sql_payload=None
-        ),
+        FieldMapping(code="two", payload=None, sql_payload=None),
+        FieldMapping(code="three", payload={"ok": True}, sql_payload=None),
     ]
-    columns = FieldMappingTable.__table__.c
+    columns = FieldMapping.__table__.c
     if field_store.backend in ("mysql", "mysql-orm"):
         assert (
             await repo.bulk_insert(
@@ -132,15 +121,15 @@ async def test_upserts_and_batch_updates_use_explicit_field_names(field_store):
     if field_store.backend == "mysql-orm":
         pytest.skip("Only the ORM create path runs on SQLite for MySQL")
     repo, unit = field_store.repo, field_store.unit
-    columns = FieldMappingTable.__table__.c
+    columns = FieldMapping.__table__.c
     options = {"update_columns": [columns.stored_amount]}
     if field_store.backend in ("sqlite", "postgresql"):
         options["conflict_columns"] = [columns.external_code]
-    await repo.upsert(FieldMappingEntity(code="a", amount=1), **options)
+    await repo.upsert(FieldMapping(code="a", amount=1), **options)
     await repo.bulk_upsert(
         [
-            FieldMappingEntity(code="a", amount=2),
-            FieldMappingEntity(code="b", amount=3),
+            FieldMapping(code="a", amount=2),
+            FieldMapping(code="b", amount=3),
         ],
         insert_columns={
             "code": columns.external_code,
@@ -162,7 +151,7 @@ async def test_upserts_and_batch_updates_use_explicit_field_names(field_store):
         )
     else:
         await repo.bulk_update(
-            [FieldMappingEntity.patch(id=id, amount=7)],
+            [FieldMapping.patch(id=id, amount=7)],
             update_columns={"amount": columns.stored_amount},
         )
     stmt = select(columns.stored_amount).where(columns.id == id)
@@ -175,7 +164,7 @@ async def test_mysql_bulk_insert_uses_column_mapping_and_rolls_back(
     if field_store.backend not in ("mysql", "mysql-orm"):
         pytest.skip("MySQL count-returning INSERT")
     repo, unit = field_store.repo, field_store.unit
-    columns = FieldMappingTable.__table__.c
+    columns = FieldMapping.__table__.c
     selected = {
         "code": columns.external_code,
         "amount": columns.stored_amount,
@@ -192,10 +181,10 @@ async def test_mysql_bulk_insert_uses_column_mapping_and_rolls_back(
     try:
         count = await repo.bulk_insert(
             [
-                FieldMappingEntity(
+                FieldMapping(
                     code="one", amount=1, payload=None, sql_payload=None
                 ),
-                FieldMappingEntity(
+                FieldMapping(
                     code="two",
                     amount=2,
                     payload={"ok": True},
@@ -222,7 +211,7 @@ async def test_mysql_bulk_insert_uses_column_mapping_and_rolls_back(
     # Failed batches raise instead of reporting their input length as success.
     with pytest.raises(IntegrityError):
         await repo.bulk_insert(
-            [FieldMappingEntity(code="one"), FieldMappingEntity(code="three")],
+            [FieldMapping(code="one"), FieldMapping(code="three")],
             insert_columns={"code": columns.external_code},
         )
     await unit.rollback()

@@ -6,7 +6,7 @@ Single-underscore methods are protected extension tools. For inherited methods, 
 
 Shared implementations: [repository base](repository-base.md). Abstract obligations: [backend contracts](contracts.md).
 
-## `papilio.infra.db.repositories.backends.mysql`
+## `papilio.infra.db.repos.mysql`
 
 ### `MySQLReader`
 
@@ -17,10 +17,10 @@ class MySQLReader(Reader[MySQLUnitOfWork], MySQLReaderContract):
         ...
 ```
 
-### `MySQLRepository`
+### `MySQLRepo`
 
 ```python
-class MySQLRepository[T: BaseEntity](Repository[T, MySQLUnitOfWork], MySQLRepositoryContract[T]):
+class MySQLRepo[T: Model](Repo[T, MySQLUnitOfWork], MySQLRepoContract[T]):
 
     def __init__(self, uow: MySQLUnitOfWork):
         ...
@@ -50,10 +50,10 @@ class MySQLRepository[T: BaseEntity](Repository[T, MySQLUnitOfWork], MySQLReposi
         ...
 ```
 
-### `MySQLIdentifiedRepository`
+### `MySQLIdRepo`
 
 ```python
-class MySQLIdentifiedRepository[T: IdentifiedEntity](MySQLRepository[T], IdentifiedRepository[T, MySQLUnitOfWork], MySQLIdentifiedRepositoryContract[T]):
+class MySQLIdRepo[T: IdModel](MySQLRepo[T], IdRepo[T, MySQLUnitOfWork], MySQLIdRepoContract[T]):
 
     async def remove_by_id(self, id: int) -> int:
         ...
@@ -77,16 +77,16 @@ class MySQLIdentifiedRepository[T: IdentifiedEntity](MySQLRepository[T], Identif
         ...
 ```
 
-### `MySQLTimestampRepository`
+### `MySQLTimedRepo`
 
 ```python
-class MySQLTimestampRepository[T: TimestampEntity](MySQLRepository[T], TimestampRepository[T, MySQLUnitOfWork], MySQLTimestampRepositoryContract[T]):
+class MySQLTimedRepo[T: TimedModel](MySQLRepo[T], TimedRepo[T, MySQLUnitOfWork], MySQLTimedRepoContract[T]):
     ...
 ```
 
-### `MySQLPersistenceRepository`
+### `MySQLRecordRepo`
 
 ```python
-class MySQLPersistenceRepository[T: PersistenceEntity](MySQLIdentifiedRepository[T], MySQLTimestampRepository[T], PersistenceRepository[T, MySQLUnitOfWork], MySQLPersistenceRepositoryContract[T]):
+class MySQLRecordRepo[T: Record](MySQLIdRepo[T], MySQLTimedRepo[T], RecordRepo[T, MySQLUnitOfWork], MySQLRecordRepoContract[T]):
     ...
 ```

@@ -6,7 +6,7 @@ Single-underscore methods are protected extension tools. For inherited methods, 
 
 Shared implementations: [repository base](repository-base.md). Abstract obligations: [backend contracts](contracts.md).
 
-## `papilio.infra.db.repositories.backends.mariadb`
+## `papilio.infra.db.repos.mariadb`
 
 ### `MariaDBReader`
 
@@ -17,10 +17,10 @@ class MariaDBReader(Reader[MariaDBUnitOfWork], MariaDBReaderContract):
         ...
 ```
 
-### `MariaDBRepository`
+### `MariaDBRepo`
 
 ```python
-class MariaDBRepository[T: BaseEntity](Repository[T, MariaDBUnitOfWork], MariaDBRepositoryContract[T]):
+class MariaDBRepo[T: Model](Repo[T, MariaDBUnitOfWork], MariaDBRepoContract[T]):
 
     def __init__(self, uow: MariaDBUnitOfWork):
         ...
@@ -47,10 +47,10 @@ class MariaDBRepository[T: BaseEntity](Repository[T, MariaDBUnitOfWork], MariaDB
         ...
 ```
 
-### `MariaDBIdentifiedRepository`
+### `MariaDBIdRepo`
 
 ```python
-class MariaDBIdentifiedRepository[T: IdentifiedEntity](MariaDBRepository[T], IdentifiedRepository[T, MariaDBUnitOfWork], MariaDBIdentifiedRepositoryContract[T]):
+class MariaDBIdRepo[T: IdModel](MariaDBRepo[T], IdRepo[T, MariaDBUnitOfWork], MariaDBIdRepoContract[T]):
 
     async def remove_by_id(self, id: int) -> T | None:
         ...
@@ -74,16 +74,16 @@ class MariaDBIdentifiedRepository[T: IdentifiedEntity](MariaDBRepository[T], Ide
         ...
 ```
 
-### `MariaDBTimestampRepository`
+### `MariaDBTimedRepo`
 
 ```python
-class MariaDBTimestampRepository[T: TimestampEntity](MariaDBRepository[T], TimestampRepository[T, MariaDBUnitOfWork], MariaDBTimestampRepositoryContract[T]):
+class MariaDBTimedRepo[T: TimedModel](MariaDBRepo[T], TimedRepo[T, MariaDBUnitOfWork], MariaDBTimedRepoContract[T]):
     ...
 ```
 
-### `MariaDBPersistenceRepository`
+### `MariaDBRecordRepo`
 
 ```python
-class MariaDBPersistenceRepository[T: PersistenceEntity](MariaDBIdentifiedRepository[T], MariaDBTimestampRepository[T], PersistenceRepository[T, MariaDBUnitOfWork], MariaDBPersistenceRepositoryContract[T]):
+class MariaDBRecordRepo[T: Record](MariaDBIdRepo[T], MariaDBTimedRepo[T], RecordRepo[T, MariaDBUnitOfWork], MariaDBRecordRepoContract[T]):
     ...
 ```

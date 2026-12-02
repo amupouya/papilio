@@ -4,6 +4,7 @@ import keyword
 from collections.abc import Mapping
 from pathlib import Path
 
+from papilio.core.config import DEFAULT_MODELS
 from papilio.utils.strings import pluralize
 
 from .templates import render
@@ -18,7 +19,6 @@ def _layout(
     http: bool,
     excel: bool,
     mcp: bool,
-    function_tools: bool,
 ) -> dict[str, str]:
     """The files a module is made of, as ``relative path -> template``."""
     if context or plain:
@@ -52,18 +52,16 @@ def _layout(
             if cqrs
             else "module/providers.tpl",
             "domain/__init__.py": "",
-            "domain/entities.py": "module/models.tpl",
-            "infra/tables.py": "module/tables.tpl",
             "domain/dtos.py": "module/dtos.tpl",
-            "routers/schemas.py": "module/schemas.tpl",
+            "app/results.py": "module/schemas.tpl",
             "domain/enums.py": "module/enums.tpl",
             "app/__init__.py": "",
             "app/services.py": "module/services.tpl",
             "app/helpers.py": "module/helpers.tpl",
             "infra/__init__.py": "",
-            "infra/repository.py": "module/repository_cqrs.tpl"
+            "infra/repo.py": "module/repo_cqrs.tpl"
             if cqrs
-            else "module/repository.tpl",
+            else "module/repo.tpl",
             "routers/__init__.py": "",
             "routers/admin.py": "module/crud_router.tpl",
         }
@@ -83,13 +81,26 @@ def _layout(
             if context or plain
             else "module/read_tool.tpl"
         )
-    if function_tools:
-        files["function_tools/__init__.py"] = ""
-        files["function_tools/operations.py"] = (
-            "module/run_function_tool.tpl"
-            if context or plain
-            else "module/read_function_tool.tpl"
-        )
+    if not (plain or context):
+        parts = values["MODELS"].split(".")
+        if any(
+            not p.isidentifier() or keyword.iskeyword(p) or p == "__init__"
+            for p in parts
+        ):
+            raise ValueError("app.models must name a Python module")
+        model = Path(*parts)
+        path = model.with_suffix(".py").as_posix()
+        if path in files or any(
+            Path(other).is_relative_to(model)
+            or Path(other).with_suffix("") in model.parents
+            for other in files
+        ):
+            raise ValueError(
+                f"app.models conflicts with a generated module: {path}"
+            )
+        files[path] = "module/models.tpl"
+        for parent in model.parents:
+            files.setdefault((parent / "__init__.py").as_posix(), "")
     return {
         path: render(template, values) if template else ""
         for path, template in files.items()
@@ -120,13 +131,13 @@ def files(
     package: str,
     name: str,
     *,
+    models: str = DEFAULT_MODELS,
     cqrs: bool = False,
     context: bool = False,
     plain: bool = False,
     http: bool = False,
     excel: bool = False,
     mcp: bool = False,
-    function_tools: bool = False,
 ) -> dict[str, str]:
     if sum((cqrs, context, plain)) > 1:
         raise ValueError("choose only one of CQRS, context or plain")
@@ -137,6 +148,7 @@ def files(
         "M": dotted,
         "S": singular,
         "PL": folder,
+        "MODELS": models,
         "P": "".join(part.capitalize() for part in singular.split("_")),
         "TOOL_PREFIX": dotted.replace(".", "_"),
     }
@@ -148,7 +160,6 @@ def files(
         http=http,
         excel=excel,
         mcp=mcp,
-        function_tools=function_tools,
     )
 
 
@@ -157,24 +168,24 @@ def write(
     package: str,
     name: str,
     *,
+    models: str = DEFAULT_MODELS,
     cqrs: bool = False,
     context: bool = False,
     plain: bool = False,
     http: bool = False,
     excel: bool = False,
     mcp: bool = False,
-    function_tools: bool = False,
 ) -> Path:
     rendered = files(
         package,
         name,
+        models=models,
         cqrs=cqrs,
         context=context,
         plain=plain,
         http=http,
         excel=excel,
         mcp=mcp,
-        function_tools=function_tools,
     )
     group, _, folder = _names(name, context or plain)
     parent = root / group if group else root

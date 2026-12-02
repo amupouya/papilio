@@ -5,20 +5,19 @@ A repository binds one table. A reader has no table requirement and is suitable 
 ## Select the backend explicitly
 
 ```python
-from papilio.infra.db.repositories.backends.postgresql import (
-    PGIdentifiedRepository,
+from papilio.infra.db.repos.postgresql import (
+    PGIdRepo,
 )
-from shop.modules.products.domain.entities import ProductModel
-from shop.modules.products.infra.tables import ProductTable
+from shop.modules.products.domain.db import Product
 
 
-class ProductRepository(PGIdentifiedRepository[ProductModel]):
-    table = ProductTable
+class ProductRepo(PGIdRepo[Product]):
+    model = Product
 ```
 
 This repository requires `PGUnitOfWork`. There is no per-request repository routing based on the DSN. For SQLite, select both a SQLite repository and SQLite UoW; the [complete example](../examples/index.md) demonstrates this.
 
-The `contracts` package defines abstract obligations; `backends` contains native implementations and protected SQL builders. The executable classes in [`repositories/base.py`](../reference/repository-base.md) implement common reads, paging and timestamp filters. Backend classes inherit these implementations and satisfy their own write contracts. Common contracts require no insert, update, delete or protected native write builder. Select the base, identified, timestamp or persistence shape according to the fields your entity actually owns. A reader has only an execution context and does not require an entity type or `table`.
+The `contracts` package defines abstract obligations; each backend module contains native implementations and protected SQL builders. The executable classes in [`repos/base.py`](../reference/repository-base.md) implement common reads, paging and timestamp filters. Backend classes inherit these implementations and satisfy their own write contracts. Common contracts require no insert, update, delete or protected native write builder. Select the base, identified, timestamp or persistence shape according to the fields your entity actually owns. A reader has only an execution context and does not require an entity type or `model`.
 
 ### Connect another backend to Dishka
 
@@ -87,8 +86,8 @@ For a custom single-model query:
 from sqlalchemy import select
 from papilio.infra.db.tools.read import fetch_page
 
-stmt = select(ProductTable).where(ProductTable.quantity > 0)
-stmt = stmt.order_by(ProductTable.id)
+stmt = select(Product).where(Product.quantity > 0)
+stmt = stmt.order_by(Product.id)
 page = await fetch_page(uow, stmt, limit=20, offset=0)
 ```
 
@@ -100,15 +99,15 @@ Using the table from the tutorial:
 
 ```python
 from sqlalchemy import func, select
-from papilio.infra.db.repositories.backends.postgresql import PGReader
-from shop.modules.products.infra.tables import ProductTable
+from papilio.infra.db.repos.postgresql import PGReader
+from shop.modules.products.domain.db import Product
 
 
 class StockReader(PGReader):
     async def totals(self):
         stmt = select(
-            func.count(ProductTable.id).label("products"),
-            func.coalesce(func.sum(ProductTable.quantity), 0).label("units"),
+            func.count(Product.id).label("products"),
+            func.coalesce(func.sum(Product.quantity), 0).label("units"),
         )
         result = await self.uow.execute(stmt)
         return dict(result.mappings().one())
@@ -121,14 +120,14 @@ For multiple tables, select their columns and use `.join(OtherTable, condition)`
 Add this PostgreSQL-specific method to the product repository:
 
 ```python
-async def store_stock(self, data: ProductModel) -> ProductModel:
-    columns = self.table.__table__.c
+async def store_stock(self, data: Product) -> Product:
+    columns = self.model.__table__.c
     stmt = self._upsert_stmt(
         data.to_row(),
         conflict_columns=[columns.sku],
         update_columns=[columns.quantity],
     )
-    stmt = stmt.returning(self.table).execution_options(populate_existing=True)
+    stmt = stmt.returning(self.model).execution_options(populate_existing=True)
     result = await self.uow.execute(stmt)
     return result.scalar_one()
 ```
@@ -136,11 +135,11 @@ async def store_stock(self, data: ProductModel) -> ProductModel:
 The protected builder constructs SQL without executing or committing. The ready-made `upsert` accepts the same column selection. Bulk has its own builder and public operation:
 
 ```python
-columns = ProductTable.__table__.c
+columns = Product.__table__.c
 stored = await repo.bulk_upsert(
     [
-        ProductModel(sku="A", title="First", quantity=2),
-        ProductModel(sku="B", title="Second", quantity=3),
+        Product(sku="A", title="First", quantity=2),
+        Product(sku="B", title="Second", quantity=3),
     ],
     insert_columns={
         "sku": columns.sku,
@@ -159,7 +158,7 @@ stored = await repo.bulk_upsert(
 PostgreSQL accepts row mappings and match columns, including composite keys:
 
 ```python
-columns = ProductTable.__table__.c
+columns = Product.__table__.c
 updated = await repo.bulk_update(
     [{"sku": "A", "quantity": 8}, {"sku": "B", "quantity": 9}],
     key_columns=[columns.sku],
@@ -171,8 +170,8 @@ Other backends have an ID-based bulk signature. For example, with a SQLite repos
 
 ```python
 updated = await sqlite_repo.bulk_update(
-    [ProductModel.patch(id=1, quantity=8)],
-    update_columns={"quantity": ProductTable.__table__.c.quantity},
+    [Product.patch(id=1, quantity=8)],
+    update_columns={"quantity": Product.__table__.c.quantity},
 )
 ```
 
@@ -185,7 +184,7 @@ from contextlib import aclosing
 from sqlalchemy import select
 from papilio.infra.db.tools.read import stream
 
-stmt = select(ProductTable).order_by(ProductTable.id)
+stmt = select(Product).order_by(Product.id)
 async with aclosing(stream(uow, stmt, batch_size=500)) as products:
     async for product in products:
         await consume(product)

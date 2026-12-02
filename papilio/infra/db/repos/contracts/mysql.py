@@ -9,18 +9,18 @@ from sqlalchemy.sql.dml import Update
 from sqlalchemy.sql.elements import ColumnClause
 from sqlalchemy.sql.selectable import Subquery
 
-from papilio.infra.db.repositories.contracts.base import (
-    IdentifiedRepositoryContract,
-    PersistenceRepositoryContract,
-    ReaderContract,
-    RepositoryContract,
-    TimestampRepositoryContract,
+from papilio.infra.db.models import (
+    IdModel,
+    Model,
+    Record,
+    TimedModel,
 )
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    IdentifiedEntity,
-    PersistenceEntity,
-    TimestampEntity,
+from papilio.infra.db.repos.contracts.base import (
+    IdRepoContract,
+    ReaderContract,
+    RecordRepoContract,
+    RepoContract,
+    TimedRepoContract,
 )
 from papilio.infra.db.uow import MySQLUnitOfWork
 
@@ -30,7 +30,7 @@ class MySQLReaderContract(ReaderContract[MySQLUnitOfWork]):
     def __init__(self, uow: MySQLUnitOfWork) -> None: ...
 
 
-class MySQLRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class MySQLRepoContract[T: Model](RepoContract[T]):
     @abstractmethod
     async def create(self, data: T) -> T: ...
 
@@ -101,9 +101,7 @@ class MySQLRepositoryContract[T: BaseEntity](RepositoryContract[T]):
     ) -> int: ...
 
 
-class MySQLIdentifiedRepositoryContract[T: IdentifiedEntity](
-    MySQLRepositoryContract[T], IdentifiedRepositoryContract[T]
-):
+class MySQLIdRepoContract[T: IdModel](MySQLRepoContract[T], IdRepoContract[T]):
     @abstractmethod
     async def remove_by_id(self, id: int) -> int: ...
 
@@ -140,13 +138,13 @@ class MySQLIdentifiedRepositoryContract[T: IdentifiedEntity](
     ) -> Update: ...
 
 
-class MySQLTimestampRepositoryContract[T: TimestampEntity](
-    MySQLRepositoryContract[T], TimestampRepositoryContract[T]
+class MySQLTimedRepoContract[T: TimedModel](
+    MySQLRepoContract[T], TimedRepoContract[T]
 ): ...
 
 
-class MySQLPersistenceRepositoryContract[T: PersistenceEntity](
-    MySQLIdentifiedRepositoryContract[T],
-    MySQLTimestampRepositoryContract[T],
-    PersistenceRepositoryContract[T],
+class MySQLRecordRepoContract[T: Record](
+    MySQLIdRepoContract[T],
+    MySQLTimedRepoContract[T],
+    RecordRepoContract[T],
 ): ...

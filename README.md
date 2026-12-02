@@ -23,15 +23,8 @@ Papilio provides module discovery, dependency injection, HTTP responses,
 validation, database repositories, transactions and application scaffolding.
 Task execution and messaging belong to the independent **Papilio Tasks** project.
 
-**Papilio 1.4.0** discovers nested registration packages, including
-`routers/admin/`, `function_tools/admin/`, `infra/tables/` and
-`domain/documents/`. Existing file layouts remain supported. See the
-[release notes](docs/releases/1.4.0.md).
+See the [5.0 upgrade guide](docs/releases/5.0.0.md) for the new SQL model names and discovery settings.
 
-Papilio 1.3.2 reports declared input fields and native error codes when
-Function Tool validation fails before execution or deferred approval.
-See the [release notes](docs/releases/1.3.2.md) and
-[migration guide from Fastamu](docs/releases/1.0.0.md).
 Release assets are distributed on GitHub; this does not imply PyPI availability.
 Install this checkout with `pip install -e ".[dev]"`; imports and the CLI use `papilio`.
 
@@ -141,7 +134,6 @@ available as extras; the current CLI SQL templates target PostgreSQL.
 | `papilio module pricing --plain` | DTO, output, service, provider and endpoint; no SQL or ES imports |
 | `papilio module pricing --context` | A custom SQL reader and calculation skeleton to implement |
 | `papilio module assistant --plain --mcp` | Service, provider, HTTP endpoint and MCP tool without SQL |
-| `papilio module assistant --plain --function-tools` | Service, provider and in-process Function Tool with explicit authorization/approval hooks |
 | `--http`, `--excel` | Additional gateway/exporter extension files |
 
 CRUD models start with persistence fields; add your domain fields to the model
@@ -155,11 +147,6 @@ Install `papilio[mcp]` and enable `create_app(mcp=True)` to serve tools discover
 from each selected module's `tools/` package at `/mcp/`. Tools receive existing
 services through `FromDishka` in independent request scopes. See the
 [MCP server guide](docs/guide/mcp.md) for registration and access boundaries.
-
-For direct invocation inside the application's process, use `FunctionTools`
-and `Bootstrapper.boot_function_tools()`. The base package supports typed inputs,
-explicit effects, application authorization and isolated Dishka scopes. See
-[Function Tools](docs/guide/function-tools.md).
 
 ## Quickstart
 
@@ -307,19 +294,19 @@ when grouping earns its keep, not because the layout demands it.
 
 ```
 modules/[<group>/]<name>/
-├── domain/         # The inward core — no I/O, and no idea one exists
-│   ├── entities.py     # SQLModel schemas, without table mapping
+├── domain/         # Stored models and input contracts
+│   ├── db.py           # SQLModel classes, columns, constraints and indexes
 │   ├── dtos.py         # BaseDTO                     (validated input)
 │   ├── enums.py
 │   └── documents.py    # AsyncDocument  (CQRS only)  (ES read model)
 ├── app/            # Business logic
+│   ├── results.py      # Public result fields
 │   ├── services.py
 │   ├── helpers.py
 │   ├── commands.py     # (CQRS only) write commands
 │   └── queries.py      # (CQRS only) reads that hit Elasticsearch
 ├── infra/          # This module's adapters
-│   ├── tables.py       # the SQLModel tables carrying domain/entities.py
-│   ├── repository.py
+│   ├── repo.py
 │   ├── gateways.py     # (--http)  outbound HTTP clients
 │   └── exporters.py    # (--excel) file/spreadsheet exporters
 ├── routers/        # One file per concern (admin.py, public.py, …)
@@ -398,7 +385,7 @@ group is optional: `modules/pricing/` is found by the same rule that finds
 |---|---|---|
 | **Routers** | `<module>/routers/*.py` | Every module-level `APIRouter` instance (deduped), then `app.include_router(...)` |
 | **Providers** | `<module>/providers.py` | `dishka.Provider` subclasses defined in that module, instantiated and merged into the container |
-| **Tables** | `<module>/infra/tables.py` | Imported so the `table=True` classes register on the shared metadata (this is what Alembic autogenerate sees). Only this file — a `domain/entities.py` maps to nothing |
+| **SQL models** | `<module>/domain/db.py` by default | `app.models` selects the file or package registered on the metadata shared by the app and Alembic. |
 | **ES documents** | `<module>/domain/documents.py` | Every `AsyncDocument` subclass; optional index initialization is called from the application lifespan |
 
 Consequences worth internalising:
@@ -406,7 +393,7 @@ Consequences worth internalising:
 - **`routers/` are packages whose `__init__.py` stays empty.** The
   bootstrapper imports each *file* inside them. Re-exporting from `__init__.py`
   is not just unnecessary, it is against the convention.
-- **`providers.py`, `domain/entities.py` and `infra/tables.py` are single files**, not packages.
+- Model discovery accepts a module or nested package.
 - **Every one of these is optional.** A module may provide only the layers it needs. A missing file is skipped silently; a file that *exists but fails to
   import* raises loudly (for routers), so typos don't silently unmount your API.
 - **The bootstrapper does not invent prefixes or tags.** Your router declares its
@@ -443,7 +430,7 @@ What `catalog.product` produces:
 | | |
 |---|---|
 | Folder | `papilio/modules/catalog/products/` |
-| Classes | `ProductModel`, `ProductCreate`, `ProductUpdate`, `ProductOut`, `ProductRepository`, `ProductService`, `IProductService`, `ProductProvider` |
+| Classes | `Product`, `ProductCreate`, `ProductUpdate`, `ProductOut`, `ProductRepo`, `ProductService`, `IProductService`, `ProductProvider` |
 | Table | `tbl_products` |
 | Router | `APIRouter(prefix="/products", tags=["products"])` |
 
@@ -453,7 +440,7 @@ What `pricing --context` produces:
 |---|---|
 | Folder | `papilio/modules/pricing/` — **not** pluralised; an engine is not a collection |
 | Classes | `PricingContext`, `PricingInput`, `PricingOut`, `PricingReader`, `PricingService`, `IPricingService`, `PricingProvider` |
-| Table | none — no `infra/tables.py`, no `domain/documents.py` |
+| Table | none — no `domain/db.py`, no `domain/documents.py` |
 | Router | `APIRouter(prefix="/pricing", tags=["pricing"])` |
 
 The group folder is created on first use. Generated files are correctly layered
@@ -470,24 +457,23 @@ Let's build `catalog.brand` as a plain CRUD module. Start with the scaffold:
 papilio module catalog.brand
 ```
 
-### 1. The model — `domain/entities.py`
+### 1. The model — `domain/db.py`
 
-A model declares **fields and nothing else**. It is not the table: no `table=True`,
-no table mapping or `__tablename__`. These SQLModel schemas describe
-what a brand *is*, and knows nothing about where brands are kept.
+`Brand` defines its columns, physical name and indexes in one declaration.
 
 ```python
-from papilio.infra.db.schema.entity import PersistenceEntity
+from papilio.infra.db.models import Record
 from papilio.infra.db.schema.fields import BoolField, CharField
 
 
-class BrandModel(PersistenceEntity):
+class Brand(Record, table=True):
+    __tablename__ = "tbl_brands"
     name: str = CharField(35, index=True)
     slug: str = CharField(55, unique=True)
     is_active: bool = BoolField(default=True)
 ```
 
-`PersistenceEntity` contributes `id`, `created_at` and `updated_at`. Columns use
+`Record` contributes `id`, `created_at` and `updated_at`. Columns use
 the **field factories** from
 [papilio/infra/db/schema/fields.py](papilio/infra/db/schema/fields.py), which default to
 `NOT NULL`. Common options are direct named arguments:
@@ -514,11 +500,11 @@ The helpers neither inspect nor modify the supplied options per query.
 native omission rules for scalar columns with defaults; use an explicit SQL
 `null()` in a custom statement when required. Repositories never rewrite None.
 `VersionField` stores a version number; choose its default and update
-expression explicitly. `VersionEntity` starts at database version 1 and does
+expression explicitly. `Versioned` starts at database version 1 and does
 not install an implicit increment.
 
-Bases: `BaseEntity` (bare), `IdentifiedEntity`, `TimestampEntity`,
-`PersistenceEntity`.
+Bases: `Model` (bare), `IdModel`, `TimedModel`,
+`Record`.
 
 Field factories: `IDField`, `SmallIntField`, `IntField`, `BigIntField`, `BoolField`,
 `FloatField`, `NumericField`, `CharField`, `TextField`, `DateField`,
@@ -530,28 +516,7 @@ Both enum helpers store string member values and restore Python enum members.
 Version 2.0 changes the previous default native/member-name mapping; read the
 [migration notes](docs/releases/2.0.0.md) before upgrading an existing database.
 
-### 1b. The table — `infra/tables.py`
-
-One line maps the model onto a real table. This file is the *only* place that
-knows a database exists, and the only one the bootstrapper imports for metadata:
-
-```python
-from papilio.infra.db.table import BaseTable
-from shop.modules.catalog.brands.domain.entities import BrandModel
-
-
-class BrandTable(BrandModel, BaseTable, table=True):
-    pass
-```
-
-Constraints and indexes that span columns live here too — `__table_args__`, a
-`UniqueConstraint`, an explicit `__tablename__`. Repositories are still declared
-against the **model** (`PGIdentifiedRepository[BrandModel]`) and bind
-`table = BrandTable` explicitly in `infra/`.
-
-> **Table naming.** The class name becomes snake case and its final word is
-> pluralized: `ProductTagTable` becomes `tbl_product_tags`. Set `__tablename__`
-> explicitly when your application uses a different convention.
+Composite constraints and indexes belong on the mapped class in `__table_args__`.
 
 ### 2. Validated input — `domain/dtos.py`
 
@@ -579,28 +544,15 @@ class BrandUpdate(BaseDTO):
 semantics** — a field the client never sent is never written. Pass
 `exclude_unset=False` on create to let defaults materialise.
 
-### 3. Wire output — `routers/schemas.py`
+### 3. Wire output — `app/results.py`
 
-The shape a client sees is an HTTP concern, so it sits with the routes that
-serialise it. An unmapped SQLModel schema can also be reused as an output base
-instead of restating its fields:
-
-```python
-from shop.modules.catalog.brands.domain.entities import BrandModel
-
-
-class BrandOut(BrandModel):
-    pass
-```
-
-Add computed fields, or narrow to a subset by declaring only what you want — a
-schema that must differ from the model still starts from `BaseOutput`:
+Declare the public fields in the HTTP output schema.
 
 ```python
 from papilio.schemas.outputs import BaseOutput
 
 
-class BrandSummaryOut(BaseOutput):
+class BrandOut(BaseOutput):
     id: int
     name: str
 ```
@@ -608,7 +560,7 @@ class BrandSummaryOut(BaseOutput):
 `BaseOutput` is `from_attributes=True` and ships `from_obj()`, `from_objs()`,
 `from_dict()`, `from_dicts()`.
 
-### 4. Queries — `infra/repository.py`
+### 4. Queries — `infra/repo.py`
 
 **A repository is one statement per method. No branching, no business rules.**
 Inherit and you get the whole CRUD surface for free.
@@ -617,22 +569,21 @@ Inherit and you get the whole CRUD surface for free.
 from sqlmodel import col, select
 
 from papilio.schemas.results import PagedType
-from papilio.infra.db.repositories.backends.postgresql import PGIdentifiedRepository
+from papilio.infra.db.repos.postgresql import PGIdRepo
 from papilio.infra.db.tools.read import fetch_page
-from shop.modules.catalog.brands.domain.entities import BrandModel
-from shop.modules.catalog.brands.infra.tables import BrandTable
+from shop.modules.catalog.brands.domain.db import Brand
 
 
-class BrandRepository(PGIdentifiedRepository[BrandModel]):
-    table = BrandTable
+class BrandRepo(PGIdRepo[Brand]):
+    model = Brand
 
-    async def get_by_slug(self, slug: str) -> BrandModel | None:
-        stmt = select(BrandModel).where(col(BrandModel.slug) == slug)
+    async def get_by_slug(self, slug: str) -> Brand | None:
+        stmt = select(Brand).where(col(Brand.slug) == slug)
         result = await self.uow.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def get_paged(self, page: int, per_page: int) -> PagedType[BrandModel]:
-        stmt = select(self.table).order_by(col(self.table.id).desc())
+    async def get_paged(self, page: int, per_page: int) -> PagedType[Brand]:
+        stmt = select(self.model).order_by(col(self.model.id).desc())
         return await fetch_page(self.uow, stmt, offset=(page - 1) * per_page, limit=per_page)
 ```
 
@@ -653,36 +604,36 @@ from papilio.infra.db.tools.decorators import transactional
 from papilio.errors.exceptions import ConflictException
 from papilio.core import resources
 from shop.modules.catalog.brands.domain.dtos import BrandCreate, BrandUpdate
-from shop.modules.catalog.brands.domain.entities import BrandModel
-from shop.modules.catalog.brands.infra.repository import BrandRepository
+from shop.modules.catalog.brands.domain.db import Brand
+from shop.modules.catalog.brands.infra.repo import BrandRepo
 
 
-class BrandService(IDChecks[BrandModel]):
+class BrandService(IDChecks[Brand]):
     entity = "Brand"
 
-    def __init__(self, repo: BrandRepository) -> None:
+    def __init__(self, repo: BrandRepo) -> None:
         self.repo = repo
 
     @transactional
-    async def create(self, data: BrandCreate) -> BrandModel:
+    async def create(self, data: BrandCreate) -> Brand:
         if await self.repo.get_by_slug(data.slug):
             raise ConflictException(
                 message=f"brand with slug {data.slug} already exists",
                 message_code=resources.CONFILICT_ERROR.format("brand"),
                 unique_dict={"slug": data.slug},
             )
-        return await self.repo.create(BrandModel(**data.to_row(exclude_unset=False)))
+        return await self.repo.create(Brand(**data.to_row(exclude_unset=False)))
 
     @transactional
-    async def update(self, id: int, data: BrandUpdate) -> BrandModel:
+    async def update(self, id: int, data: BrandUpdate) -> Brand:
         row = self._check_not_empty_dict(data.to_row())
         brand = await self.repo.update_by_id(id, row)
         return self._check_for_id_existence(id, brand)
 
-    async def get_by_id(self, id: int) -> BrandModel:
+    async def get_by_id(self, id: int) -> Brand:
         return self._check_for_id_existence(id, await self.repo.get_by_id(id))
 
-    async def remove(self, id: int) -> BrandModel:
+    async def remove(self, id: int) -> Brand:
         record = await self.repo.remove_by_id(id)
         return self._check_for_id_existence(id, record)
 ```
@@ -704,14 +655,14 @@ Other modules may only ever see this.
 from typing import Protocol
 
 from shop.modules.catalog.brands.domain.dtos import BrandCreate, BrandUpdate
-from shop.modules.catalog.brands.domain.entities import BrandModel
+from shop.modules.catalog.brands.domain.db import Brand
 
 
 class IBrandService(Protocol):
-    async def create(self, data: BrandCreate) -> BrandModel: ...
-    async def update(self, id: int, data: BrandUpdate) -> BrandModel: ...
-    async def get_by_id(self, id: int) -> BrandModel: ...
-    async def remove(self, id: int) -> BrandModel: ...
+    async def create(self, data: BrandCreate) -> Brand: ...
+    async def update(self, id: int, data: BrandUpdate) -> Brand: ...
+    async def get_by_id(self, id: int) -> Brand: ...
+    async def remove(self, id: int) -> Brand: ...
 ```
 
 ### 7. Wiring — `providers.py`
@@ -720,20 +671,20 @@ class IBrandService(Protocol):
 from dishka import Provider, Scope, provide
 
 from shop.modules.catalog.brands.app.services import BrandService
-from shop.modules.catalog.brands.infra.repository import BrandRepository
+from shop.modules.catalog.brands.infra.repo import BrandRepo
 from shop.modules.catalog.brands.interfaces import IBrandService
 
 
 class BrandProvider(Provider):
     scope = Scope.REQUEST
 
-    brand_repo = provide(BrandRepository)
+    brand_repo = provide(BrandRepo)
     brand_service = provide(BrandService, provides=IBrandService)
 ```
 
 `provide(BrandService, provides=IBrandService)` binds the implementation to the
 `Protocol`. Callers depend on `IBrandService`; only this line knows the concrete
-class. `BrandRepository`'s `PGUnitOfWork` argument is resolved by `PGProvider`
+class. `BrandRepo`'s `PGUnitOfWork` argument is resolved by `PGProvider`
 — you never construct it.
 
 **This file is the entire registration.** No import into a central module, no list
@@ -747,7 +698,7 @@ from fastapi import APIRouter, Depends
 
 from papilio.types.aliases import IdType
 from shop.modules.catalog.brands.domain.dtos import BrandCreate
-from shop.modules.catalog.brands.routers.schemas import BrandOut
+from shop.modules.catalog.brands.app.results import BrandOut
 from shop.modules.catalog.brands.interfaces import IBrandService
 from papilio.api.dependencies.auth import require_access
 from shop.auth import current_principal
@@ -903,7 +854,7 @@ class StorageProvider(Provider):
     def storage_config(self, settings: Settings) -> StorageConfig:
         return settings.storage
 
-    media_repository = provide(MediaRepository)
+    media_repository = provide(MediaRepo)
     media_service = provide(MediaService, provides=IMediaService)
 ```
 
@@ -916,48 +867,43 @@ lifetimes and dependency wiring.
 
 ### Model bases
 
-In `papilio.infra.db.schema.entity` — all pure, none of them a table:
+Choose a base from `papilio.infra.db.models` and declare the concrete model with `table=True`.
 
-| Base | Adds |
+| Base | Fields |
 |---|---|
-| `Base` | `to_row()`, `to_dict()`, `to_json()`, `patch()`, `from_obj()`, `from_objs()`, … |
-| `BaseModel` | nothing — the plain entity base |
-| `IdentifiedEntity` | `id` |
-| `TimestampEntity` | `created_at`, `updated_at` (DB-managed) |
-| `PersistenceEntity` | all of the above — the usual choice |
-
-`BaseTable`, in `papilio.infra.db.table`, is what turns one into a
-table, and it is the only base that carries a `__tablename__`.
+| `Model` | Application-defined columns |
+| `IdModel` | `id` |
+| `TimedModel` | `created_at`, `updated_at` |
+| `Record` | ID and timestamps |
+| `Versioned` | Optional version mixin |
 
 ### Explicit repositories
 
-Choose both the database and the entity shape. Declare the table directly;
-there is no repository factory, table discovery or runtime generic inspection.
+Choose the database and model base, then bind the mapped class on the repository.
 
 ```python
-from papilio.infra.db.repositories.backends.postgresql import (
-    PGPersistenceRepository,
+from papilio.infra.db.repos.postgresql import (
+    PGRecordRepo,
 )
-from shop.modules.catalog.products.domain.entities import ProductEntity
-from shop.modules.catalog.products.infra.tables import ProductTable
+from shop.modules.catalog.products.domain.db import Product
 
 
-class ProductRepository(PGPersistenceRepository[ProductEntity]):
-    table = ProductTable
+class ProductRepo(PGRecordRepo[Product]):
+    model = Product
 ```
 
 Each database provides four entity repository shapes and a reader.
 Replace the `PG` class prefix with `MySQL`,
 `MariaDB`, `SQLite`, `MSSQL` or `Oracle` and import from its corresponding file
-under `papilio.infra.db.repositories.backends`.
+under `papilio.infra.db.repos`.
 
 | Shape | Example | Methods |
 |---|---|---|
 | Reader | `PGReader` | Typed UoW for custom joins, aggregates and reports; no bound table |
-| Base | `PGRepository[T]` | Explicit-column SQL builders; create/upsert/bulk writes; `get_one`, `get_all`, `get_all_stream`, `exists`, `count`, `get_page`, conditional `update` and `remove` |
-| ID | `PGIdentifiedRepository[T]` | Base methods plus `get_by_id`, `get_by_ids`, `get_paged`, `update_by_id`, `update_by_ids`, `update_row_by_id`, `remove_by_id`, `remove_by_ids` |
-| Timestamp | `PGTimestampRepository[T]` | Base methods plus `get_stream_range`, `get_paged_range` and `gt`, `ge`, `lt`, `le` stream/page variants |
-| ID + timestamp | `PGPersistenceRepository[T]` | Combines the ID and timestamp methods |
+| Base | `PGRepo[T]` | Explicit-column SQL builders; create/upsert/bulk writes; `get_one`, `get_all`, `get_all_stream`, `exists`, `count`, `get_page`, conditional `update` and `remove` |
+| ID | `PGIdRepo[T]` | Base methods plus `get_by_id`, `get_by_ids`, `get_paged`, `update_by_id`, `update_by_ids`, `update_row_by_id`, `remove_by_id`, `remove_by_ids` |
+| Timestamp | `PGTimedRepo[T]` | Base methods plus `get_stream_range`, `get_paged_range` and `gt`, `ge`, `lt`, `le` stream/page variants |
+| ID + timestamp | `PGRecordRepo[T]` | Combines the ID and timestamp methods |
 
 Reusable database tools live together, separate from session and transaction ownership:
 
@@ -966,14 +912,14 @@ db/
 ├── connection.py
 ├── uow.py
 ├── transaction.py       # transaction scope and ownership
+├── models.py           # SQLModel bases
 ├── schema/
-│   ├── entity.py        # SQLModel entity definitions
 │   └── fields.py        # SQL field declarations
 ├── tools/
 │   ├── read.py          # scalar/model pagination and streaming
 │   └── decorators.py    # @transactional
 ├── dialects/            # backend behavior, SQL types and database-specific tools
-└── repositories/
+└── repos/
 ```
 
 Import `transactional` from `papilio.infra.db.tools.decorators`, reading helpers
@@ -984,15 +930,14 @@ from `papilio.infra.db.tools.read`. Database-specific helpers stay in
 Repositories are separated into declarations and executable tools:
 
 ```text
-repositories/
+repos/
 ├── base.py             # implemented common reads and paging
 ├── contracts/
 │   ├── base.py         # common abstract obligations and reader contract
 │   ├── postgresql.py   # PostgreSQL contracts for all four shapes
 │   └── ...             # one contract module per database
-└── backends/
-    ├── postgresql.py   # native PostgreSQL statements and execution
-    └── ...             # one implementation module per database
+├── postgresql.py   # native PostgreSQL statements and execution
+└── ...                 # one implementation module per database
 ```
 
 Each implementation inherits its database's abstract contract. Incomplete
@@ -1004,15 +949,15 @@ All six databases have Base, Identified, Timestamp and Persistence contracts.
 Insert, update and delete operations belong to backend contracts, including their result
 types and protected builders. The common contract requires no mutations.
 
-Database families inherit the executable classes in `repositories/base.py`:
-`Repository`, `IdentifiedRepository`, `TimestampRepository` and
-`PersistenceRepository` share reads, paging and timestamp filters.
+Database families inherit the executable classes in `repos/base.py`:
+`Repo`, `IdRepo`, `TimedRepo` and
+`RecordRepo` share reads, paging and timestamp filters.
 Persistence ordering uses both `created_at` and `id`. `Reader` shares only the
-execution context. Native writes stay in `backends`; there are no common
+execution context. Native writes stay in each backend module; there are no common
 upsert methods or protected upsert stubs. PostgreSQL retains its additional
 filtered query methods and override hooks. Backend constructors take
-backend-specific UoWs: `PGRepository` takes `PGUnitOfWork`,
-`MySQLRepository` takes `MySQLUnitOfWork`, and likewise for the other backends.
+backend-specific UoWs: `PGRepo` takes `PGUnitOfWork`,
+`MySQLRepo` takes `MySQLUnitOfWork`, and likewise for the other backends.
 A single `DBConnection[U]` takes `uow_factory` and creates that UoW type.
 There is no repository
 `validate()` or custom binding registry. Static type checking rejects the wrong
@@ -1024,14 +969,14 @@ Application providers use native Dishka registration:
 
 ```python
 from dishka import Provider, Scope, provide
-from papilio.infra.db.repositories.contracts.postgresql import (
-    PGPersistenceRepositoryContract,
+from papilio.infra.db.repos.contracts.postgresql import (
+    PGRecordRepoContract,
 )
 
 class CatalogProvider(Provider):
     products = provide(
-        ProductRepository,
-        provides=PGPersistenceRepositoryContract[ProductEntity],
+        ProductRepo,
+        provides=PGRecordRepoContract[Product],
         scope=Scope.REQUEST,
     )
 ```
@@ -1074,9 +1019,9 @@ DSN does not change their repository or dependency types.
 ```python
 # database is a DBConnection[PGUnitOfWork].
 async with database.uow() as uow:
-    repo = ProductRepository(uow)
+    repo = ProductRepo(uow)
     async with uow.transaction():
-        product = await repo.create(ProductEntity(name="Example"))
+        product = await repo.create(Product(name="Example"))
         product = await repo.update_by_id(product.id, {"name": "Updated"})
 ```
 
@@ -1107,7 +1052,7 @@ models, it must issue its own read. The other five backend contracts retain
 `bulk_create(data) -> Sequence[T]` through their native returning statements.
 
 ```python
-columns = ProductTable.__table__.c
+columns = Product.__table__.c
 count = await repo.bulk_insert(
     products,
     insert_columns={"name": columns.name, "price": columns.price},
@@ -1141,7 +1086,7 @@ their own key.
 
 ### PostgreSQL tools and prepared operations
 
-PostgreSQL builders live on `PGRepository[T: BaseEntity]` and have no
+PostgreSQL builders live on `PGRepo[T: Model]` and have no
 ID convention. They accept row mappings and explicit SQLAlchemy columns
 (`Table.__table__.c`), rather than deriving columns from an entity or the first
 row. All four builders perform no I/O and leave RETURNING and execution
@@ -1164,7 +1109,7 @@ input, discover fields, exclude `id`, or synthesize fallback updates.
 
 ```python
 # Inside a custom repository; rows are mappings, not model instances.
-columns = ProductTable.__table__.c
+columns = Product.__table__.c
 stmt = self._bulk_upsert_stmt(
     rows,
     insert_columns={"code": columns.code, "name": columns.name, "price": columns.price},
@@ -1201,7 +1146,7 @@ sequence of deleted models. Both require an explicit predicate and execute only 
 write statement. ID repositories add convenience operations with fixed ID
 predicates; timestamp repositories add their time-range operations.
 
-Repository reads follow normal ORM identity-map behavior and preserve pending
+Repo reads follow normal ORM identity-map behavior and preserve pending
 model changes. Query helpers preserve the caller's execution options. For an
 explicit refresh, build a select with
 `.execution_options(populate_existing=True)` and execute it with the session;
@@ -1228,7 +1173,7 @@ MSSQL expose no upsert methods in this API. The shared base contract and
 readers do not require or provide upsert.
 
 ```python
-columns = ProductTable.__table__.c
+columns = Product.__table__.c
 
 # SQLite: the caller chooses the conflict target and copied columns.
 product = await repo.upsert(
@@ -1281,16 +1226,16 @@ or report type.
 ```python
 from sqlalchemy import func, select
 from sqlmodel import col
-from papilio.infra.db.repositories.backends.postgresql import (
+from papilio.infra.db.repos.postgresql import (
     PGReader,
 )
 
 class CatalogReader(PGReader):
     async def counts_by_category(self) -> dict[str, int]:
         stmt = (
-            select(CategoryTable.name, func.count(ProductTable.id))
-            .join(ProductTable, col(ProductTable.category_id) == CategoryTable.id)
-            .group_by(CategoryTable.name)
+            select(Category.name, func.count(Product.id))
+            .join(Product, col(Product.category_id) == Category.id)
+            .group_by(Category.name)
         )
         result = await self.uow.execute(stmt)
         return {name: count for name, count in result}
@@ -1610,7 +1555,7 @@ in every module with no imports to maintain:
 
 ```python
 # migrations/env.py
-get_bootstrapper().boot_sqlmodels()
+get_bootstrapper().load_models()
 target_metadata = SQLModel.metadata
 ```
 
@@ -1714,9 +1659,7 @@ usually means something silently stops being discovered.
    guards belong in the service.
 5. **Input DTOs are `BaseDTO`** (pure pydantic). A repository accepts a model or a
    column dict — never a DTO.
-6. **`domain/` imports nothing from `infra/`.** A model declares fields; the table
-   that stores them is `infra/tables.py`'s business, and only a repository names
-   it.
+6. **One stored class per entity.** Its module owns the mapping. The repository owns SQL I/O.
 7. **What crosses a module boundary belongs to that module's domain** (its model,
    its `*Out`, its dataclass) — never another module's type.
 8. **Raise typed exceptions; never return an error shape.** The handlers own
@@ -1760,7 +1703,7 @@ Portable field helpers remain available. `JSONField` uses JSONB on PostgreSQL,
 native JSON where supported, and serialized text on Oracle. PostgreSQL-only
 `JSONBField` and `ArrayField` are in `papilio.infra.db.dialects.postgresql`.
 
-Repository tests exercise SQLite and the ORM flush/refresh path on SQLite.
+Repo tests exercise SQLite and the ORM flush/refresh path on SQLite.
 Native SQL compilation tests cover the database families. Set
 `PAPILIO_TEST_POSTGRESQL`, `PAPILIO_TEST_MYSQL`, `PAPILIO_TEST_MARIADB`,
 `PAPILIO_TEST_ORACLE`, or `PAPILIO_TEST_MSSQL` to run the same behavioral suite

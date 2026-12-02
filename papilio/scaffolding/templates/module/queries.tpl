@@ -1,6 +1,6 @@
 from typing import Any
 
-from <<PKG>>.<<M>>.infra.repository import <<P>>ESStore
+from <<PKG>>.<<M>>.infra.repo import <<P>>ESStore
 
 
 class <<P>>SearchQuery:

@@ -8,9 +8,8 @@ from sqlalchemy.schema import CreateTable
 from sqlalchemy.types import Enum as SAEnum
 from sqlmodel import Session, select
 
-from papilio.infra.db.schema.entity import IdentifiedEntity
+from papilio.infra.db.models import IdModel
 from papilio.infra.db.schema.fields import EnumField, NativeEnumField
-from papilio.infra.db.table import BaseTable
 
 
 class Kind(StrEnum):
@@ -18,8 +17,8 @@ class Kind(StrEnum):
     DEDUCTION = "deduction"
 
 
-class TextEnumRow(IdentifiedEntity, BaseTable, table=True):
-    table_name = "enum_text_probe"
+class TextEnumRow(IdModel, table=True):
+    __tablename__ = "enum_text_probe"
 
     kind: Kind = EnumField(
         Kind,
@@ -33,13 +32,13 @@ class TextEnumRow(IdentifiedEntity, BaseTable, table=True):
     )
 
 
-class NativeEnumRow(IdentifiedEntity, BaseTable, table=True):
-    table_name = "enum_native_probe"
+class NativeEnumRow(IdModel, table=True):
+    __tablename__ = "enum_native_probe"
     kind: Kind = NativeEnumField(Kind)
 
 
-class NamedNativeEnumRow(IdentifiedEntity, BaseTable, table=True):
-    table_name = "enum_named_native_probe"
+class NamedNativeEnumRow(IdModel, table=True):
+    __tablename__ = "enum_named_native_probe"
     kind: Kind = NativeEnumField(
         Kind,
         name="item_kind",

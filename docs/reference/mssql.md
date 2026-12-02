@@ -6,7 +6,7 @@ Single-underscore methods are protected extension tools. For inherited methods, 
 
 Shared implementations: [repository base](repository-base.md). Abstract obligations: [backend contracts](contracts.md).
 
-## `papilio.infra.db.repositories.backends.mssql`
+## `papilio.infra.db.repos.mssql`
 
 ### `MSSQLReader`
 
@@ -17,10 +17,10 @@ class MSSQLReader(Reader[MSSQLUnitOfWork], MSSQLReaderContract):
         ...
 ```
 
-### `MSSQLRepository`
+### `MSSQLRepo`
 
 ```python
-class MSSQLRepository[T: BaseEntity](Repository[T, MSSQLUnitOfWork], MSSQLRepositoryContract[T]):
+class MSSQLRepo[T: Model](Repo[T, MSSQLUnitOfWork], MSSQLRepoContract[T]):
 
     def __init__(self, uow: MSSQLUnitOfWork):
         ...
@@ -35,10 +35,10 @@ class MSSQLRepository[T: BaseEntity](Repository[T, MSSQLUnitOfWork], MSSQLReposi
         ...
 ```
 
-### `MSSQLIdentifiedRepository`
+### `MSSQLIdRepo`
 
 ```python
-class MSSQLIdentifiedRepository[T: IdentifiedEntity](MSSQLRepository[T], IdentifiedRepository[T, MSSQLUnitOfWork], MSSQLIdentifiedRepositoryContract[T]):
+class MSSQLIdRepo[T: IdModel](MSSQLRepo[T], IdRepo[T, MSSQLUnitOfWork], MSSQLIdRepoContract[T]):
 
     async def remove_by_id(self, id: int) -> T | None:
         ...
@@ -62,16 +62,16 @@ class MSSQLIdentifiedRepository[T: IdentifiedEntity](MSSQLRepository[T], Identif
         ...
 ```
 
-### `MSSQLTimestampRepository`
+### `MSSQLTimedRepo`
 
 ```python
-class MSSQLTimestampRepository[T: TimestampEntity](MSSQLRepository[T], TimestampRepository[T, MSSQLUnitOfWork], MSSQLTimestampRepositoryContract[T]):
+class MSSQLTimedRepo[T: TimedModel](MSSQLRepo[T], TimedRepo[T, MSSQLUnitOfWork], MSSQLTimedRepoContract[T]):
     ...
 ```
 
-### `MSSQLPersistenceRepository`
+### `MSSQLRecordRepo`
 
 ```python
-class MSSQLPersistenceRepository[T: PersistenceEntity](MSSQLIdentifiedRepository[T], MSSQLTimestampRepository[T], PersistenceRepository[T, MSSQLUnitOfWork], MSSQLPersistenceRepositoryContract[T]):
+class MSSQLRecordRepo[T: Record](MSSQLIdRepo[T], MSSQLTimedRepo[T], RecordRepo[T, MSSQLUnitOfWork], MSSQLRecordRepoContract[T]):
     ...
 ```

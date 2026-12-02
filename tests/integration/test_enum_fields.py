@@ -11,9 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import select
 
-from papilio.infra.db.schema.entity import IdentifiedEntity
+from papilio.infra.db.models import IdModel
 from papilio.infra.db.schema.fields import EnumField, NativeEnumField
-from papilio.infra.db.table import BaseTable
 
 SCHEMA = "enum_fields_test"
 
@@ -23,8 +22,8 @@ class Kind(StrEnum):
     DEDUCTION = "deduction"
 
 
-class EnumValuesRow(IdentifiedEntity, BaseTable, table=True):
-    table_name = "enum_values"
+class EnumValuesRow(IdModel, table=True):
+    __tablename__ = "enum_values"
     __table_args__ = {"schema": SCHEMA}
 
     ordinary: Kind = EnumField(Kind, length=35, default=Kind.EARNING)

@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from papilio.api.responses.envelope import APIResponse
 from <<PKG>>.<<M>>.domain.dtos import <<P>>Create, <<P>>Update
 from <<PKG>>.<<M>>.interfaces import I<<P>>Service
-from <<PKG>>.<<M>>.routers.schemas import <<P>>Out
+from <<PKG>>.<<M>>.app.results import <<P>>Out
 
 router = APIRouter(prefix="/<<PL>>", tags=["<<PL>>"], route_class=DishkaRoute)
 

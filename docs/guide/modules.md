@@ -28,16 +28,11 @@ Run these commands from your generated project root:
 | `papilio module sales.order --http` | Grouped module with an HTTP gateway template |
 | `papilio module report --plain --excel` | Exporter extension placeholder; no complete export implementation |
 | `papilio module assistant --plain --mcp` | MCP tool calling the same service through Dishka; enable `create_app(mcp=True)` |
-| `papilio module assistant --plain --function-tools` | In-process Function Tool calling the service; implement authorization and approval |
 
 CRUD is the default, not a `--crud` flag. `--cqrs`, `--context` and `--plain` are mutually exclusive. The generator refuses to overwrite an existing module.
 
 `--mcp` works with each preset and adds a `tools/` package. See
 [MCP server tools](mcp.md) for installation, discovery and scope contracts.
-
-`--function-tools` adds a `function_tools/` package to each preset without a
-model dependency. See [Function Tools](function-tools.md) for execution and
-application-owned authorization.
 
 ## Where code belongs
 
@@ -47,16 +42,15 @@ shop/
   modules/
     products/
       domain/
-        entities.py
+        db.py
         dtos.py
       app/
         services.py
+        results.py
       infra/
-        tables.py
-        repository.py
+        repo.py
       routers/
         admin.py
-        schemas.py
       interfaces.py
       providers.py
 ```
@@ -72,12 +66,14 @@ app:
   features: []
 ```
 
+Set `app.models` to choose another dotted path for SQL models. The CLI writes the model at that path and Alembic imports it through the same configuration.
+
 The first module root is the CLI generation target. Packages must be importable
 and contain `__init__.py`. Discovery recognizes packages containing `domain` or
 `app`, including one group level.
 
 Each selected registration path accepts a Python file or a package with nested
-files: `routers`, `tools`, `function_tools`, `providers`, `infra.tables` and
+files: `routers`, `tools`, `providers`, `domain.db` and
 `domain.documents`. For example, `routers/admin/categories.py` and
 `domain/documents/products.py` are discovered without forwarding imports or
 manual registration lists. Keep package initializers empty; define registrations

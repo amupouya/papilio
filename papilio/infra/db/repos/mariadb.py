@@ -12,25 +12,25 @@ from sqlalchemy.sql.elements import ColumnClause
 from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import col
 
-from papilio.infra.db.repositories.base import (
-    IdentifiedRepository,
-    PersistenceRepository,
+from papilio.infra.db.models import (
+    IdModel,
+    Model,
+    Record,
+    TimedModel,
+)
+from papilio.infra.db.repos.base import (
+    IdRepo,
     Reader,
-    Repository,
-    TimestampRepository,
+    RecordRepo,
+    Repo,
+    TimedRepo,
 )
-from papilio.infra.db.repositories.contracts.mariadb import (
-    MariaDBIdentifiedRepositoryContract,
-    MariaDBPersistenceRepositoryContract,
+from papilio.infra.db.repos.contracts.mariadb import (
+    MariaDBIdRepoContract,
     MariaDBReaderContract,
-    MariaDBRepositoryContract,
-    MariaDBTimestampRepositoryContract,
-)
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    IdentifiedEntity,
-    PersistenceEntity,
-    TimestampEntity,
+    MariaDBRecordRepoContract,
+    MariaDBRepoContract,
+    MariaDBTimedRepoContract,
 )
 from papilio.infra.db.uow import MariaDBUnitOfWork
 
@@ -42,8 +42,8 @@ class MariaDBReader(Reader[MariaDBUnitOfWork], MariaDBReaderContract):
         super().__init__(uow)
 
 
-class MariaDBRepository[T: BaseEntity](
-    Repository[T, MariaDBUnitOfWork], MariaDBRepositoryContract[T]
+class MariaDBRepo[T: Model](
+    Repo[T, MariaDBUnitOfWork], MariaDBRepoContract[T]
 ):
     def __init__(self, uow: MariaDBUnitOfWork):
         super().__init__(uow)
@@ -56,7 +56,7 @@ class MariaDBRepository[T: BaseEntity](
         changes: Mapping[ColumnClause[Any], Any] | None = None,
     ) -> Insert:
         """Build one native upsert without RETURNING or execution."""
-        stmt = dialect_insert(self.table).values(row)
+        stmt = dialect_insert(self.model).values(row)
         assignments = {
             field.key: stmt.inserted[field.key] for field in update_columns
         }
@@ -75,7 +75,7 @@ class MariaDBRepository[T: BaseEntity](
         changes: Mapping[ColumnClause[Any], Any] | None = None,
     ) -> Insert:
         """Build a batch using only the supplied insertion columns."""
-        stmt = dialect_insert(self.table).values(
+        stmt = dialect_insert(self.model).values(
             [
                 {field: row[name] for name, field in insert_columns.items()}
                 for row in rows
@@ -102,7 +102,7 @@ class MariaDBRepository[T: BaseEntity](
             update_columns=update_columns,
             changes=changes,
         )
-        stmt = stmt.returning(self.table).execution_options(
+        stmt = stmt.returning(self.model).execution_options(
             populate_existing=True
         )
         result = await self.uow.execute(stmt)
@@ -122,7 +122,7 @@ class MariaDBRepository[T: BaseEntity](
             update_columns=update_columns,
             changes=changes,
         )
-        stmt = stmt.returning(self.table).execution_options(
+        stmt = stmt.returning(self.model).execution_options(
             populate_existing=True
         )
         result = await self.uow.execute(stmt)
@@ -149,7 +149,7 @@ class MariaDBRepository[T: BaseEntity](
         ).subquery(name)
 
     async def create(self, data: T) -> T:
-        stmt = insert(self.table).values(data.to_row()).returning(self.table)
+        stmt = insert(self.model).values(data.to_row()).returning(self.model)
         result = await self.uow.execute(stmt)
         return result.scalar_one()
 
@@ -157,24 +157,24 @@ class MariaDBRepository[T: BaseEntity](
         if not data:
             return []
         stmt = (
-            insert(self.table)
-            .returning(self.table)
+            insert(self.model)
+            .returning(self.model)
             .execution_options(render_nulls=True)
         )
         result = await self.uow.execute(stmt, [item.to_row() for item in data])
         return result.scalars().all()
 
 
-class MariaDBIdentifiedRepository[T: IdentifiedEntity](
-    MariaDBRepository[T],
-    IdentifiedRepository[T, MariaDBUnitOfWork],
-    MariaDBIdentifiedRepositoryContract[T],
+class MariaDBIdRepo[T: IdModel](
+    MariaDBRepo[T],
+    IdRepo[T, MariaDBUnitOfWork],
+    MariaDBIdRepoContract[T],
 ):
     async def remove_by_id(self, id: int) -> T | None:
         stmt = (
-            delete(self.table)
-            .where(col(self.table.id) == id)
-            .returning(self.table)
+            delete(self.model)
+            .where(col(self.model.id) == id)
+            .returning(self.model)
             .execution_options(synchronize_session="fetch")
         )
         result = await self.uow.execute(stmt)
@@ -182,9 +182,9 @@ class MariaDBIdentifiedRepository[T: IdentifiedEntity](
 
     async def remove_by_ids(self, ids: Sequence[int]) -> Sequence[T]:
         stmt = (
-            delete(self.table)
-            .where(col(self.table.id).in_(ids))
-            .returning(self.table)
+            delete(self.model)
+            .where(col(self.model.id).in_(ids))
+            .returning(self.model)
             .execution_options(synchronize_session="fetch")
         )
         result = await self.uow.execute(stmt)
@@ -192,8 +192,8 @@ class MariaDBIdentifiedRepository[T: IdentifiedEntity](
 
     async def update_by_id(self, id: int, changes: Mapping[str, Any]) -> int:
         stmt = (
-            update(self.table)
-            .where(col(self.table.id) == id)
+            update(self.model)
+            .where(col(self.model.id) == id)
             .values(**changes)
             .execution_options(synchronize_session=False)
         )
@@ -204,8 +204,8 @@ class MariaDBIdentifiedRepository[T: IdentifiedEntity](
         self, ids: Sequence[int], changes: Mapping[str, Any]
     ) -> int:
         stmt = (
-            update(self.table)
-            .where(col(self.table.id).in_(ids))
+            update(self.model)
+            .where(col(self.model.id).in_(ids))
             .values(**changes)
             .execution_options(synchronize_session=False)
         )
@@ -225,11 +225,11 @@ class MariaDBIdentifiedRepository[T: IdentifiedEntity](
         grid = self._values_grid(
             [item.to_row() for item in data],
             columns={
-                "id": cast(ColumnClause[Any], col(self.table.id)),
+                "id": cast(ColumnClause[Any], col(self.model.id)),
                 **update_columns,
             },
         )
-        stmt = update(self.table).where(col(self.table.id) == grid.c.id)
+        stmt = update(self.model).where(col(self.model.id) == grid.c.id)
         stmt = stmt.values(
             {field: grid.c[key] for key, field in update_columns.items()}
         )
@@ -248,18 +248,18 @@ class MariaDBIdentifiedRepository[T: IdentifiedEntity](
         return cast(CursorResult[Any], result).rowcount
 
 
-class MariaDBTimestampRepository[T: TimestampEntity](
-    MariaDBRepository[T],
-    TimestampRepository[T, MariaDBUnitOfWork],
-    MariaDBTimestampRepositoryContract[T],
+class MariaDBTimedRepo[T: TimedModel](
+    MariaDBRepo[T],
+    TimedRepo[T, MariaDBUnitOfWork],
+    MariaDBTimedRepoContract[T],
 ):
     pass
 
 
-class MariaDBPersistenceRepository[T: PersistenceEntity](
-    MariaDBIdentifiedRepository[T],
-    MariaDBTimestampRepository[T],
-    PersistenceRepository[T, MariaDBUnitOfWork],
-    MariaDBPersistenceRepositoryContract[T],
+class MariaDBRecordRepo[T: Record](
+    MariaDBIdRepo[T],
+    MariaDBTimedRepo[T],
+    RecordRepo[T, MariaDBUnitOfWork],
+    MariaDBRecordRepoContract[T],
 ):
     pass

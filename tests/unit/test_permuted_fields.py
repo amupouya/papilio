@@ -6,25 +6,25 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import CompileError
 from sqlalchemy.schema import CreateTable
 
-from papilio.infra.db.schema.entity import BaseEntity, PersistenceEntity
+from papilio.infra.db.models import Model, Record
 from papilio.infra.db.schema.fields import IDField
 from papilio.infra.db.schema.postgresql import PermutedBigIntField
 
 
-class Model(BaseEntity):
+class Codes(Model):
     key: int = PermutedBigIntField(digits=8, primary_key=True)
     code: int = PermutedBigIntField(start=100, end=999)
 
 
-class First(Model, table=True):
+class First(Codes, table=True):
     __tablename__ = "permuted_first"
 
 
-class Second(Model, table=True):
+class Second(Codes, table=True):
     __tablename__ = "permuted_second"
 
 
-class Record(PersistenceEntity, table=True):
+class PermutedRecord(Record, table=True):
     __tablename__ = "permuted_record"
     id: int = PermutedBigIntField(digits=10, primary_key=True)
 
@@ -63,15 +63,15 @@ def test_sequence_lifecycle_is_per_table_and_column():
 
 
 def test_existing_entity_uses_only_one_id():
-    assert set(Record.__table__.columns.keys()) == {
+    assert set(PermutedRecord.__table__.columns.keys()) == {
         "id",
         "created_at",
         "updated_at",
     }
-    value = Record()
+    value = PermutedRecord()
     assert value.to_row() == {}
     assert value.to_changes() == {}
-    assert Record(id=123).to_row() == {"id": 123}
+    assert PermutedRecord(id=123).to_row() == {"id": 123}
 
 
 @pytest.mark.parametrize(
@@ -95,7 +95,7 @@ def test_invalid_ranges_fail_at_declaration(options):
 
 
 def test_native_column_options_and_quoted_schema():
-    class Coded(BaseEntity, table=True):
+    class Coded(Model, table=True):
         __tablename__ = "Unit Quoted Table"
         __table_args__ = {"schema": "Mixed Schema", "extend_existing": True}
         id: int = IDField()
@@ -120,7 +120,7 @@ def test_native_column_options_and_quoted_schema():
 
 
 def test_loaded_identity_is_not_lost_when_only_changed_fields_are_dumped():
-    row = Record.model_construct(id=1_234_567_890, _fields_set=set())
+    row = PermutedRecord.model_construct(id=1_234_567_890, _fields_set=set())
     assert row.to_row() == {"id": 1_234_567_890}
     assert row.to_changes() == {}
 

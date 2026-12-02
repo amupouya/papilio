@@ -37,7 +37,6 @@ nav:
       - Modules and scaffolding: guide/modules.md
       - Application and dependency injection: guide/application.md
       - MCP server tools: guide/mcp.md
-      - Function Tools: guide/function-tools.md
       - Ready providers: guide/providers.md
       - Request-scoped functions: guide/request-scopes.md
       - Configuration: guide/configuration.md
@@ -79,6 +78,7 @@ nav:
       - Security and utilities: reference/utilities.md
       - CLI and scaffolding: reference/scaffolding.md
   - Release notes:
+      - Papilio 5.0.0: releases/5.0.0.md
       - Papilio 4.0.1: releases/4.0.1.md
       - Papilio 4.0.0: releases/4.0.0.md
       - Papilio 2.0.0: releases/2.0.0.md

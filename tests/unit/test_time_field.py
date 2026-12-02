@@ -11,21 +11,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateTable
 from sqlmodel import Session
 
-from papilio.infra.db.schema.entity import IdentifiedEntity
+from papilio.infra.db.models import IdModel
 from papilio.infra.db.schema.fields import TimeField
-from papilio.infra.db.table import BaseTable
 
 
-class ClockModel(IdentifiedEntity):
+class Clock(IdModel, table=True):
     opens_at: time = TimeField(db_column="opening_time", index=True)
     closes_at: time | None = TimeField(nullable=True, default=None)
     default_time: time = TimeField(default=time(9, 30))
     factory_time: time = TimeField(default_factory=lambda: time(10, 15))
     server_time: time = TimeField(server_default="07:45:00")
-
-
-class ClockTable(ClockModel, BaseTable, table=True):
-    pass
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])
@@ -50,7 +45,7 @@ def engine(request):
             engine.update_execution_options(
                 schema_translate_map={None: schema}
             )
-        ClockTable.__table__.create(engine)
+        Clock.__table__.create(engine)
         yield engine
     finally:
         if schema is not None:
@@ -63,7 +58,7 @@ def engine(request):
 
 def test_postgresql_clock_column_has_no_date_or_timezone():
     ddl = str(
-        CreateTable(ClockTable.__table__).compile(dialect=postgresql.dialect())
+        CreateTable(Clock.__table__).compile(dialect=postgresql.dialect())
     )
     assert "opening_time TIME WITHOUT TIME ZONE NOT NULL" in ddl
     assert "closes_at TIME WITHOUT TIME ZONE," in ddl
@@ -72,8 +67,7 @@ def test_postgresql_clock_column_has_no_date_or_timezone():
     )
     assert "TIMESTAMP" not in ddl
     assert any(
-        "opening_time" in index.columns
-        for index in ClockTable.__table__.indexes
+        "opening_time" in index.columns for index in Clock.__table__.indexes
     )
 
 
@@ -83,12 +77,12 @@ def test_postgresql_clock_column_has_no_date_or_timezone():
 def test_clock_roundtrip_preserves_precision_and_serialization(engine, clock):
     with engine.begin() as connection:
         connection.execute(
-            insert(ClockTable.__table__).values(
+            insert(Clock.__table__).values(
                 id=1, opening_time=clock, closes_at=clock
             )
         )
     with Session(engine) as session:
-        row = session.execute(select(ClockTable)).scalar_one()
+        row = session.execute(select(Clock)).scalar_one()
         assert row.opens_at == clock
         assert row.closes_at == clock
         assert row.opens_at.tzinfo is None
@@ -97,23 +91,23 @@ def test_clock_roundtrip_preserves_precision_and_serialization(engine, clock):
         assert row.server_time == time(7, 45)
         dumped = row.model_dump(mode="json", warnings="error")
         assert dumped["opens_at"] == clock.isoformat()
-        assert ClockModel.model_validate(dumped).opens_at == clock
+        assert Clock.model_validate(dumped).opens_at == clock
 
 
 def test_orm_writes_and_nullable_clock_roundtrip(engine):
     with Session(engine) as session:
-        row = ClockTable(opens_at=time(8), server_time=time(7))
+        row = Clock(opens_at=time(8), server_time=time(7))
         session.add(row)
         session.commit()
     with Session(engine) as session:
-        row = session.execute(select(ClockTable)).scalar_one()
+        row = session.execute(select(Clock)).scalar_one()
         assert row.opens_at == time(8)
         assert row.closes_at is None
         row.opens_at = time(16, 30)
         row.closes_at = time(20)
         session.commit()
     with Session(engine) as session:
-        row = session.execute(select(ClockTable)).scalar_one()
+        row = session.execute(select(Clock)).scalar_one()
         assert row.opens_at == time(16, 30)
         assert row.closes_at == time(20)
 
@@ -124,7 +118,7 @@ def test_server_default_is_used_by_raw_sql(engine):
         .get("schema_translate_map", {})
         .get(None)
     )
-    name = ClockTable.__table__.name
+    name = Clock.__table__.name
     target = f'"{schema}"."{name}"' if schema else f'"{name}"'
     with engine.begin() as connection:
         connection.execute(
@@ -135,7 +129,7 @@ def test_server_default_is_used_by_raw_sql(engine):
             )
         )
     with Session(engine) as session:
-        row = session.execute(select(ClockTable)).scalar_one()
+        row = session.execute(select(Clock)).scalar_one()
         assert row.server_time == time(7, 45)
         assert row.closes_at is None
 
@@ -144,14 +138,14 @@ def test_null_required_clock_fails_without_persisting_row(engine):
     with pytest.raises(IntegrityError):
         with engine.begin() as connection:
             connection.execute(
-                insert(ClockTable.__table__).values(id=1, opening_time=None)
+                insert(Clock.__table__).values(id=1, opening_time=None)
             )
     with engine.connect() as connection:
-        assert connection.execute(select(ClockTable)).all() == []
+        assert connection.execute(select(Clock)).all() == []
 
 
 def test_model_defaults_and_clock_input_parsing():
-    row = ClockModel.model_validate(
+    row = Clock.model_validate(
         {"opens_at": "08:30:00", "server_time": "07:45:00"}
     )
     assert row.opens_at == time(8, 30)
@@ -163,11 +157,9 @@ def test_model_defaults_and_clock_input_parsing():
 @pytest.mark.parametrize("value", [None, "24:00:00", "12:60:00", "not a time"])
 def test_invalid_clock_input_is_rejected(value):
     with pytest.raises(ValidationError):
-        ClockModel.model_validate(
-            {"opens_at": value, "server_time": "07:45:00"}
-        )
+        Clock.model_validate({"opens_at": value, "server_time": "07:45:00"})
 
 
 def test_required_clock_input_cannot_be_omitted():
     with pytest.raises(ValidationError):
-        ClockModel.model_validate({"server_time": "07:45:00"})
+        Clock.model_validate({"server_time": "07:45:00"})

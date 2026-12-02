@@ -11,37 +11,32 @@ from sqlalchemy.exc import MultipleResultsFound
 from sqlmodel import Field
 
 from papilio.infra.db.connection import DBConnection
-from papilio.infra.db.repositories.backends.postgresql import (
+from papilio.infra.db.models import Model
+from papilio.infra.db.repos.postgresql import (
     PGReader,
-    PGRepository,
+    PGRepo,
 )
-from papilio.infra.db.repositories.backends.sqlite import SQLiteRepository
-from papilio.infra.db.schema.entity import BaseEntity
-from papilio.infra.db.table import BaseTable
+from papilio.infra.db.repos.sqlite import SQLiteRepo
 from papilio.infra.db.transaction import transaction
 from papilio.infra.db.uow import PGUnitOfWork, SQLiteUnitOfWork
 
 
-class ToolEntity(BaseEntity):
+class PGTool(Model, table=True):
     tenant: int = Field(primary_key=True)
     code: str = Field(primary_key=True)
     amount: int = 0
     payload: dict | None = Field(default=None, sa_type=JSON)
 
 
-class PGToolTable(ToolEntity, BaseTable, table=True):
-    pass
+class ToolRepo(PGRepo[PGTool]):
+    model = PGTool
 
 
-class ToolRepository(PGRepository[ToolEntity]):
-    table = PGToolTable
-
-
-columns = PGToolTable.__table__.c
+columns = PGTool.__table__.c
 
 
 def test_values_grid_uses_explicit_order_types_and_extra_columns():
-    repo = ToolRepository(SimpleNamespace(session=None))
+    repo = ToolRepo(SimpleNamespace(session=None))
     grid = repo._values_grid(
         [{"amount": 3, "delta": 2, "unused": "not a column"}],
         columns=[column("delta", Integer), columns.amount],
@@ -56,7 +51,7 @@ def test_values_grid_uses_explicit_order_types_and_extra_columns():
 
 
 def test_builders_leave_returning_and_execution_options_to_caller():
-    repo = ToolRepository(SimpleNamespace(session=None))
+    repo = ToolRepo(SimpleNamespace(session=None))
     rows = [{"tenant": 1, "code": "a", "amount": 3}]
     statements = [
         repo._upsert_stmt(
@@ -77,18 +72,18 @@ def test_builders_leave_returning_and_execution_options_to_caller():
         )
         returned = stmt.returning(columns.amount)
         assert str(returned.compile(dialect=postgresql.dialect())).endswith(
-            f"RETURNING {PGToolTable.__table__.name}.amount"
+            f"RETURNING {PGTool.__table__.name}.amount"
         )
 
 
 async def test_single_upsert_does_not_dispatch_to_bulk(monkeypatch):
-    returned = ToolEntity(tenant=1, code="a", amount=3)
+    returned = PGTool(tenant=1, code="a", amount=3)
     session = SimpleNamespace(
         execute=AsyncMock(
             return_value=SimpleNamespace(scalar_one=lambda: returned)
         )
     )
-    repo = ToolRepository(SimpleNamespace(execute=session.execute))
+    repo = ToolRepo(SimpleNamespace(execute=session.execute))
     bulk = AsyncMock(side_effect=AssertionError("single routed through bulk"))
     monkeypatch.setattr(repo, "bulk_upsert", bulk)
     result = await repo.upsert(
@@ -112,23 +107,23 @@ async def postgres_tools():
     created = False
     try:
         async with db.engine.begin() as conn:
-            await conn.run_sync(PGToolTable.__table__.create)
+            await conn.run_sync(PGTool.__table__.create)
             created = True
         yield db
     finally:
         if created:
             async with db.engine.begin() as conn:
-                await conn.run_sync(PGToolTable.__table__.drop)
+                await conn.run_sync(PGTool.__table__.drop)
         await db.dispose()
 
 
 async def test_composite_key_builders_and_selected_returning(postgres_tools):
     async with postgres_tools.uow() as unit, transaction():
-        repo = ToolRepository(unit)
+        repo = ToolRepo(unit)
         await repo.bulk_create(
             [
-                ToolEntity(tenant=1, code="a", amount=1),
-                ToolEntity(tenant=2, code="a", amount=2),
+                PGTool(tenant=1, code="a", amount=1),
+                PGTool(tenant=2, code="a", amount=2),
             ]
         )
         stmt = (
@@ -157,20 +152,18 @@ async def test_composite_key_builders_and_selected_returning(postgres_tools):
 
 async def test_ready_operations_work_without_id(postgres_tools):
     async with postgres_tools.uow() as unit, transaction():
-        repo = ToolRepository(unit)
-        await repo.create(ToolEntity(tenant=1, code="a", amount=1))
+        repo = ToolRepo(unit)
+        await repo.create(PGTool(tenant=1, code="a", amount=1))
         await repo.upsert(
-            ToolEntity(
-                tenant=1, code="a", amount=2, payload={"ignored": True}
-            ),
+            PGTool(tenant=1, code="a", amount=2, payload={"ignored": True}),
             conflict_columns=[columns.tenant, columns.code],
             update_columns=[columns.amount],
         )
         assert (await repo.get_one(columns.code == "a")).payload is None
         await repo.bulk_upsert(
             [
-                ToolEntity(tenant=1, code="a", amount=4),
-                ToolEntity(tenant=2, code="b", amount=5),
+                PGTool(tenant=1, code="a", amount=4),
+                PGTool(tenant=2, code="b", amount=5),
             ],
             insert_columns={
                 "tenant": columns.tenant,
@@ -217,9 +210,9 @@ async def test_reads_keep_pending_orm_changes_and_caller_can_refresh(
     postgres_tools,
 ):
     async with postgres_tools.uow() as unit, transaction():
-        repo = ToolRepository(unit)
+        repo = ToolRepo(unit)
         query = PGReader(unit)
-        row = await repo.create(ToolEntity(tenant=1, code="a", amount=1))
+        row = await repo.create(PGTool(tenant=1, code="a", amount=1))
         statements = []
         event.listen(
             postgres_tools.engine.sync_engine,
@@ -230,7 +223,7 @@ async def test_reads_keep_pending_orm_changes_and_caller_can_refresh(
         )
         row.amount = 99
         await repo.get_all()
-        stmt = select(PGToolTable)
+        stmt = select(PGTool)
         result = await query.uow.execute(stmt)
         assert result.scalar_one() is row
         await repo.get_page(order_by=[columns.tenant], limit=10)
@@ -239,15 +232,15 @@ async def test_reads_keep_pending_orm_changes_and_caller_can_refresh(
         assert all(
             stmt.lstrip().upper().startswith("SELECT") for stmt in statements
         )
-        stmt = select(PGToolTable).execution_options(populate_existing=True)
+        stmt = select(PGTool).execution_options(populate_existing=True)
         result = await query.uow.execute(stmt)
         refreshed = result.scalar_one()
         assert refreshed is row and row.amount == 1
 
 
 async def test_sqlite_upsert_accepts_composite_keys_without_id(tmp_path):
-    class Repository(SQLiteRepository[ToolEntity]):
-        table = PGToolTable
+    class Repo(SQLiteRepo[PGTool]):
+        model = PGTool
 
     db = DBConnection(
         f"sqlite+aiosqlite:///{tmp_path}/composite.db",
@@ -259,11 +252,11 @@ async def test_sqlite_upsert_accepts_composite_keys_without_id(tmp_path):
     )
     try:
         async with db.engine.begin() as connection:
-            await connection.run_sync(PGToolTable.__table__.create)
+            await connection.run_sync(PGTool.__table__.create)
         async with db.uow() as unit, transaction():
-            repo = Repository(unit)
+            repo = Repo(unit)
             row = await repo.upsert(
-                ToolEntity(tenant=1, code="a", amount=2),
+                PGTool(tenant=1, code="a", amount=2),
                 conflict_columns=[columns.tenant, columns.code],
                 update_columns=[columns.amount],
             )

@@ -9,18 +9,18 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlmodel import col
 
-from papilio.infra.db.repositories.contracts.base import (
-    IdentifiedRepositoryContract,
-    PersistenceRepositoryContract,
-    ReaderContract,
-    RepositoryContract,
-    TimestampRepositoryContract,
+from papilio.infra.db.models import (
+    IdModel,
+    Model,
+    Record,
+    TimedModel,
 )
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    IdentifiedEntity,
-    PersistenceEntity,
-    TimestampEntity,
+from papilio.infra.db.repos.contracts.base import (
+    IdRepoContract,
+    ReaderContract,
+    RecordRepoContract,
+    RepoContract,
+    TimedRepoContract,
 )
 from papilio.infra.db.tools.read import fetch_page, stream
 from papilio.infra.db.uow import UnitOfWork
@@ -32,43 +32,41 @@ class Reader[U: UnitOfWork](ReaderContract[U]):
         self.uow = uow
 
 
-class Repository[T: BaseEntity, U: UnitOfWork](RepositoryContract[T]):
+class Repo[T: Model, U: UnitOfWork](RepoContract[T]):
     def __init__(self, uow: U) -> None:
         self.uow = uow
 
     async def get_all(self) -> Sequence[T]:
-        stmt = select(self.table)
+        stmt = select(self.model)
         result = await self.uow.execute(stmt)
         return result.scalars().all()
 
     def get_all_stream(self, batch_size: int = 100) -> AsyncIterator[T]:
-        stmt = select(self.table)
+        stmt = select(self.model)
         return stream(self.uow, stmt, batch_size=batch_size)
 
 
-class IdentifiedRepository[T: IdentifiedEntity, U: UnitOfWork](
-    Repository[T, U], IdentifiedRepositoryContract[T]
-):
+class IdRepo[T: IdModel, U: UnitOfWork](Repo[T, U], IdRepoContract[T]):
     async def get_by_id(self, id: int) -> T | None:
-        stmt = select(self.table).where(col(self.table.id) == id)
+        stmt = select(self.model).where(col(self.model.id) == id)
         result = await self.uow.execute(stmt)
         return result.scalar_one_or_none()
 
     async def get_by_ids(self, ids: Sequence[int]) -> Sequence[T]:
-        stmt = select(self.table).where(col(self.table.id).in_(ids))
+        stmt = select(self.model).where(col(self.model.id).in_(ids))
         result = await self.uow.execute(stmt)
         return result.scalars().all()
 
     async def get_paged(self, limit: int, offset: int = 0) -> PagedType[T]:
-        stmt = select(self.table).order_by(col(self.table.id))
+        stmt = select(self.model).order_by(col(self.model.id))
         return await fetch_page(self.uow, stmt, limit=limit, offset=offset)
 
 
-class TimestampRepository[T: TimestampEntity, U: UnitOfWork](
-    Repository[T, U], TimestampRepositoryContract[T]
+class TimedRepo[T: TimedModel, U: UnitOfWork](
+    Repo[T, U], TimedRepoContract[T]
 ):
     def _time_query(self):
-        return select(self.table).order_by(col(self.table.created_at))
+        return select(self.model).order_by(col(self.model.created_at))
 
     def _stream_time(self, condition, batch_size: int) -> AsyncIterator[T]:
         stmt = self._time_query().where(condition)
@@ -83,70 +81,70 @@ class TimestampRepository[T: TimestampEntity, U: UnitOfWork](
     def get_stream_range(
         self, start: datetime, end: datetime, batch_size: int = 100
     ) -> AsyncIterator[T]:
-        condition = col(self.table.created_at).between(start, end)
+        condition = col(self.model.created_at).between(start, end)
         return self._stream_time(condition, batch_size)
 
     async def get_paged_range(
         self, start: datetime, end: datetime, limit: int, offset: int = 0
     ) -> PagedType[T]:
-        condition = col(self.table.created_at).between(start, end)
+        condition = col(self.model.created_at).between(start, end)
         return await self._page_time(condition, limit, offset)
 
     def get_stream_gt(
         self, start: datetime, batch_size: int = 100
     ) -> AsyncIterator[T]:
-        condition = col(self.table.created_at) > start
+        condition = col(self.model.created_at) > start
         return self._stream_time(condition, batch_size)
 
     async def get_paged_gt(
         self, start: datetime, limit: int, offset: int = 0
     ) -> PagedType[T]:
-        condition = col(self.table.created_at) > start
+        condition = col(self.model.created_at) > start
         return await self._page_time(condition, limit, offset)
 
     def get_stream_ge(
         self, start: datetime, batch_size: int = 100
     ) -> AsyncIterator[T]:
-        condition = col(self.table.created_at) >= start
+        condition = col(self.model.created_at) >= start
         return self._stream_time(condition, batch_size)
 
     async def get_paged_ge(
         self, start: datetime, limit: int, offset: int = 0
     ) -> PagedType[T]:
-        condition = col(self.table.created_at) >= start
+        condition = col(self.model.created_at) >= start
         return await self._page_time(condition, limit, offset)
 
     def get_stream_lt(
         self, end: datetime, batch_size: int = 100
     ) -> AsyncIterator[T]:
-        condition = col(self.table.created_at) < end
+        condition = col(self.model.created_at) < end
         return self._stream_time(condition, batch_size)
 
     async def get_paged_lt(
         self, end: datetime, limit: int, offset: int = 0
     ) -> PagedType[T]:
-        condition = col(self.table.created_at) < end
+        condition = col(self.model.created_at) < end
         return await self._page_time(condition, limit, offset)
 
     def get_stream_le(
         self, end: datetime, batch_size: int = 100
     ) -> AsyncIterator[T]:
-        condition = col(self.table.created_at) <= end
+        condition = col(self.model.created_at) <= end
         return self._stream_time(condition, batch_size)
 
     async def get_paged_le(
         self, end: datetime, limit: int, offset: int = 0
     ) -> PagedType[T]:
-        condition = col(self.table.created_at) <= end
+        condition = col(self.model.created_at) <= end
         return await self._page_time(condition, limit, offset)
 
 
-class PersistenceRepository[T: PersistenceEntity, U: UnitOfWork](
-    IdentifiedRepository[T, U],
-    TimestampRepository[T, U],
-    PersistenceRepositoryContract[T],
+class RecordRepo[T: Record, U: UnitOfWork](
+    IdRepo[T, U],
+    TimedRepo[T, U],
+    RecordRepoContract[T],
 ):
     def _time_query(self):
-        return select(self.table).order_by(
-            col(self.table.created_at), col(self.table.id)
+        return select(self.model).order_by(
+            col(self.model.created_at), col(self.model.id)
         )

@@ -4,11 +4,11 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Sequence
 from datetime import datetime
 
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    IdentifiedEntity,
-    PersistenceEntity,
-    TimestampEntity,
+from papilio.infra.db.models import (
+    IdModel,
+    Model,
+    Record,
+    TimedModel,
 )
 from papilio.infra.db.uow import UnitOfWork
 from papilio.schemas.results import PagedType
@@ -26,8 +26,8 @@ class ReaderContract[U: UnitOfWork](ABC):
     def __init__(self, uow: U) -> None: ...
 
 
-class RepositoryContract[T: BaseEntity](ABC):
-    table: type[T]
+class RepoContract[T: Model](ABC):
+    model: type[T]
 
     @abstractmethod
     async def get_all(self) -> Sequence[T]: ...
@@ -36,7 +36,7 @@ class RepositoryContract[T: BaseEntity](ABC):
     def get_all_stream(self, batch_size: int = 100) -> AsyncIterator[T]: ...
 
 
-class IdentifiedRepositoryContract[T: IdentifiedEntity](RepositoryContract[T]):
+class IdRepoContract[T: IdModel](RepoContract[T]):
     @abstractmethod
     async def get_by_id(self, id: int) -> T | None: ...
 
@@ -47,7 +47,7 @@ class IdentifiedRepositoryContract[T: IdentifiedEntity](RepositoryContract[T]):
     async def get_paged(self, limit: int, offset: int = 0) -> PagedType[T]: ...
 
 
-class TimestampRepositoryContract[T: TimestampEntity](RepositoryContract[T]):
+class TimedRepoContract[T: TimedModel](RepoContract[T]):
     @abstractmethod
     def get_stream_range(
         self, start: datetime, end: datetime, batch_size: int = 100
@@ -99,6 +99,6 @@ class TimestampRepositoryContract[T: TimestampEntity](RepositoryContract[T]):
     ) -> PagedType[T]: ...
 
 
-class PersistenceRepositoryContract[T: PersistenceEntity](
-    IdentifiedRepositoryContract[T], TimestampRepositoryContract[T]
+class RecordRepoContract[T: Record](
+    IdRepoContract[T], TimedRepoContract[T]
 ): ...

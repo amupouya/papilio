@@ -22,7 +22,7 @@ def test_distribution_does_not_require_task_frameworks():
 def test_web_scaffold_does_not_create_task_packages():
     files = module_files("shop.modules", "product", cqrs=True)
     assert "domain/documents.py" in files
-    assert "infra/repository.py" in files
+    assert "infra/repo.py" in files
     assert not any(path.startswith("tasks/") for path in files)
 
 

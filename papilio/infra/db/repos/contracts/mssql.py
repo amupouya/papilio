@@ -1,4 +1,4 @@
-"""Oracle repository capabilities and exact native result types."""
+"""MSSQL repository capabilities and exact native result types."""
 
 from abc import abstractmethod
 from collections.abc import Mapping, Sequence
@@ -6,30 +6,30 @@ from typing import Any
 
 from sqlalchemy.sql.dml import Update
 from sqlalchemy.sql.elements import ColumnClause
-from sqlalchemy.sql.selectable import Subquery
+from sqlalchemy.sql.selectable import Values
 
-from papilio.infra.db.repositories.contracts.base import (
-    IdentifiedRepositoryContract,
-    PersistenceRepositoryContract,
+from papilio.infra.db.models import (
+    IdModel,
+    Model,
+    Record,
+    TimedModel,
+)
+from papilio.infra.db.repos.contracts.base import (
+    IdRepoContract,
     ReaderContract,
-    RepositoryContract,
-    TimestampRepositoryContract,
+    RecordRepoContract,
+    RepoContract,
+    TimedRepoContract,
 )
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    IdentifiedEntity,
-    PersistenceEntity,
-    TimestampEntity,
-)
-from papilio.infra.db.uow import OracleUnitOfWork
+from papilio.infra.db.uow import MSSQLUnitOfWork
 
 
-class OracleReaderContract(ReaderContract[OracleUnitOfWork]):
+class MSSQLReaderContract(ReaderContract[MSSQLUnitOfWork]):
     @abstractmethod
-    def __init__(self, uow: OracleUnitOfWork) -> None: ...
+    def __init__(self, uow: MSSQLUnitOfWork) -> None: ...
 
 
-class OracleRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class MSSQLRepoContract[T: Model](RepoContract[T]):
     @abstractmethod
     async def create(self, data: T) -> T: ...
 
@@ -37,7 +37,7 @@ class OracleRepositoryContract[T: BaseEntity](RepositoryContract[T]):
     async def bulk_create(self, data: Sequence[T]) -> Sequence[T]: ...
 
     @abstractmethod
-    def __init__(self, uow: OracleUnitOfWork) -> None: ...
+    def __init__(self, uow: MSSQLUnitOfWork) -> None: ...
 
     @abstractmethod
     def _values_grid(
@@ -46,12 +46,10 @@ class OracleRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         *,
         columns: Mapping[str, ColumnClause[Any]],
         name: str = "incoming",
-    ) -> Subquery: ...
+    ) -> Values: ...
 
 
-class OracleIdentifiedRepositoryContract[T: IdentifiedEntity](
-    OracleRepositoryContract[T], IdentifiedRepositoryContract[T]
-):
+class MSSQLIdRepoContract[T: IdModel](MSSQLRepoContract[T], IdRepoContract[T]):
     @abstractmethod
     async def remove_by_id(self, id: int) -> T | None: ...
 
@@ -88,13 +86,13 @@ class OracleIdentifiedRepositoryContract[T: IdentifiedEntity](
     ) -> Update: ...
 
 
-class OracleTimestampRepositoryContract[T: TimestampEntity](
-    OracleRepositoryContract[T], TimestampRepositoryContract[T]
+class MSSQLTimedRepoContract[T: TimedModel](
+    MSSQLRepoContract[T], TimedRepoContract[T]
 ): ...
 
 
-class OraclePersistenceRepositoryContract[T: PersistenceEntity](
-    OracleIdentifiedRepositoryContract[T],
-    OracleTimestampRepositoryContract[T],
-    PersistenceRepositoryContract[T],
+class MSSQLRecordRepoContract[T: Record](
+    MSSQLIdRepoContract[T],
+    MSSQLTimedRepoContract[T],
+    RecordRepoContract[T],
 ): ...

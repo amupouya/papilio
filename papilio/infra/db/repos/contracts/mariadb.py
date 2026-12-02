@@ -1,36 +1,36 @@
-"""SQLite repository capabilities and exact native result types."""
+"""MariaDB repository capabilities and exact native result types."""
 
 from abc import abstractmethod
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy.dialects.sqlite import Insert
+from sqlalchemy.dialects.mysql import Insert
 from sqlalchemy.sql.dml import Update
 from sqlalchemy.sql.elements import ColumnClause
-from sqlalchemy.sql.selectable import CTE
+from sqlalchemy.sql.selectable import Subquery
 
-from papilio.infra.db.repositories.contracts.base import (
-    IdentifiedRepositoryContract,
-    PersistenceRepositoryContract,
+from papilio.infra.db.models import (
+    IdModel,
+    Model,
+    Record,
+    TimedModel,
+)
+from papilio.infra.db.repos.contracts.base import (
+    IdRepoContract,
     ReaderContract,
-    RepositoryContract,
-    TimestampRepositoryContract,
+    RecordRepoContract,
+    RepoContract,
+    TimedRepoContract,
 )
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    IdentifiedEntity,
-    PersistenceEntity,
-    TimestampEntity,
-)
-from papilio.infra.db.uow import SQLiteUnitOfWork
+from papilio.infra.db.uow import MariaDBUnitOfWork
 
 
-class SQLiteReaderContract(ReaderContract[SQLiteUnitOfWork]):
+class MariaDBReaderContract(ReaderContract[MariaDBUnitOfWork]):
     @abstractmethod
-    def __init__(self, uow: SQLiteUnitOfWork) -> None: ...
+    def __init__(self, uow: MariaDBUnitOfWork) -> None: ...
 
 
-class SQLiteRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class MariaDBRepoContract[T: Model](RepoContract[T]):
     @abstractmethod
     async def create(self, data: T) -> T: ...
 
@@ -38,7 +38,7 @@ class SQLiteRepositoryContract[T: BaseEntity](RepositoryContract[T]):
     async def bulk_create(self, data: Sequence[T]) -> Sequence[T]: ...
 
     @abstractmethod
-    def __init__(self, uow: SQLiteUnitOfWork) -> None: ...
+    def __init__(self, uow: MariaDBUnitOfWork) -> None: ...
 
     @abstractmethod
     def _values_grid(
@@ -47,14 +47,13 @@ class SQLiteRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         *,
         columns: Mapping[str, ColumnClause[Any]],
         name: str = "incoming",
-    ) -> CTE: ...
+    ) -> Subquery: ...
 
     @abstractmethod
     def _upsert_stmt(
         self,
         row: Mapping[str, Any],
         *,
-        conflict_columns: Sequence[ColumnClause[Any]],
         update_columns: Sequence[ColumnClause[Any]],
         changes: Mapping[ColumnClause[Any], Any] | None = None,
     ) -> Insert: ...
@@ -65,7 +64,6 @@ class SQLiteRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         rows: Sequence[Mapping[str, Any]],
         *,
         insert_columns: Mapping[str, ColumnClause[Any]],
-        conflict_columns: Sequence[ColumnClause[Any]],
         update_columns: Sequence[ColumnClause[Any]],
         changes: Mapping[ColumnClause[Any], Any] | None = None,
     ) -> Insert: ...
@@ -75,7 +73,6 @@ class SQLiteRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         self,
         data: T,
         *,
-        conflict_columns: Sequence[ColumnClause[Any]],
         update_columns: Sequence[ColumnClause[Any]],
         changes: Mapping[ColumnClause[Any], Any] | None = None,
     ) -> T: ...
@@ -86,14 +83,13 @@ class SQLiteRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         data: Sequence[T],
         *,
         insert_columns: Mapping[str, ColumnClause[Any]],
-        conflict_columns: Sequence[ColumnClause[Any]],
         update_columns: Sequence[ColumnClause[Any]],
         changes: Mapping[ColumnClause[Any], Any] | None = None,
     ) -> Sequence[T]: ...
 
 
-class SQLiteIdentifiedRepositoryContract[T: IdentifiedEntity](
-    SQLiteRepositoryContract[T], IdentifiedRepositoryContract[T]
+class MariaDBIdRepoContract[T: IdModel](
+    MariaDBRepoContract[T], IdRepoContract[T]
 ):
     @abstractmethod
     async def remove_by_id(self, id: int) -> T | None: ...
@@ -104,15 +100,15 @@ class SQLiteIdentifiedRepositoryContract[T: IdentifiedEntity](
     @abstractmethod
     async def update_by_id(
         self, id: int, changes: Mapping[str, Any]
-    ) -> T | None: ...
+    ) -> int: ...
 
     @abstractmethod
     async def update_by_ids(
         self, ids: Sequence[int], changes: Mapping[str, Any]
-    ) -> Sequence[T]: ...
+    ) -> int: ...
 
     @abstractmethod
-    async def update_row_by_id(self, id: int, data: T) -> T | None: ...
+    async def update_row_by_id(self, id: int, data: T) -> int: ...
 
     @abstractmethod
     async def bulk_update(
@@ -120,7 +116,7 @@ class SQLiteIdentifiedRepositoryContract[T: IdentifiedEntity](
         data: Sequence[T],
         *,
         update_columns: Mapping[str, ColumnClause[Any]],
-    ) -> Sequence[T]: ...
+    ) -> int: ...
 
     @abstractmethod
     def _bulk_update_stmt(
@@ -131,13 +127,13 @@ class SQLiteIdentifiedRepositoryContract[T: IdentifiedEntity](
     ) -> Update: ...
 
 
-class SQLiteTimestampRepositoryContract[T: TimestampEntity](
-    SQLiteRepositoryContract[T], TimestampRepositoryContract[T]
+class MariaDBTimedRepoContract[T: TimedModel](
+    MariaDBRepoContract[T], TimedRepoContract[T]
 ): ...
 
 
-class SQLitePersistenceRepositoryContract[T: PersistenceEntity](
-    SQLiteIdentifiedRepositoryContract[T],
-    SQLiteTimestampRepositoryContract[T],
-    PersistenceRepositoryContract[T],
+class MariaDBRecordRepoContract[T: Record](
+    MariaDBIdRepoContract[T],
+    MariaDBTimedRepoContract[T],
+    RecordRepoContract[T],
 ): ...

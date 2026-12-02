@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.0.0
+
+SQL entities now use one mapped class, with configurable model discovery and shorter repository names. The in-process Function Tools API has been removed. See the [5.0 migration guide](docs/releases/5.0.0.md).
+
 ## 4.0.1
 
 - Keep field documentation and examples focused on PermutedBigIntField and the

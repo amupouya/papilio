@@ -8,9 +8,17 @@ from pathlib import Path
 from typing import Literal, TypeVar, overload
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from papilio.tools.rate_limit.config import RateLimitConfig
+
+DEFAULT_MODELS = "domain.db"
 
 
 class Feature(StrEnum):
@@ -21,7 +29,10 @@ class AppConfig(BaseModel):
     """Application-owned module roots and feature settings."""
 
     modules: list[str] = Field(default_factory=list)
-    tables_path: str = "infra.tables"
+    models: str = Field(
+        default=DEFAULT_MODELS,
+        validation_alias=AliasChoices("models", "tables_path"),
+    )
     features: set[Feature] = Field(default_factory=set)
     settings: str | None = None
 

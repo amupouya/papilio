@@ -20,10 +20,10 @@ from sqlalchemy import (
 )
 
 from papilio.infra.db.connection import DBConnection
-from papilio.infra.db.repositories.backends.sqlite import SQLiteReader
-from papilio.infra.db.repositories.contracts.base import (
+from papilio.infra.db.repos.contracts.base import (
     ReaderContract,
 )
+from papilio.infra.db.repos.sqlite import SQLiteReader
 from papilio.infra.db.tools.read import (
     fetch_page,
     stream,
@@ -95,10 +95,10 @@ class ReportReader(SQLiteReader):
 )
 async def test_each_backend_has_its_own_reader(backend, prefix):
     contracts = importlib.import_module(
-        f"papilio.infra.db.repositories.contracts.{backend}"
+        f"papilio.infra.db.repos.contracts.{backend}"
     )
     implementations = importlib.import_module(
-        f"papilio.infra.db.repositories.backends.{backend}"
+        f"papilio.infra.db.repos.{backend}"
     )
     units = importlib.import_module("papilio.infra.db.uow")
     contract = getattr(contracts, f"{prefix}ReaderContract")

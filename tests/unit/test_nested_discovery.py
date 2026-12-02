@@ -5,13 +5,11 @@ import sys
 from textwrap import dedent
 
 import pytest
-from dishka import make_async_container
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlmodel import SQLModel
 
 from papilio.core.bootstrap import Bootstrapper
-from papilio.function_tools.execution import FunctionToolExecutor
 
 
 @pytest.fixture
@@ -55,22 +53,6 @@ async def test_all_registration_families_accept_files_and_nested_packages(
             async def items() -> list[int]:
                 return [7]
         """,
-        "function_tools" + suffix: """\
-            from papilio.function_tools.registry import (
-                FunctionTools, ToolEffect,
-            )
-            tools = FunctionTools()
-            alias = tools
-            async def authorized(context, arguments):
-                return True
-            @tools.tool(
-                key='items.read', name='list_items', title='List items',
-                description='List items.', effect=ToolEffect.READ,
-                authorize=authorized,
-            )
-            async def items() -> list[int]:
-                return [7]
-        """,
         "tools" + suffix: """\
             from papilio.mcp.router import MCPRouter
             tools = MCPRouter()
@@ -84,7 +66,7 @@ async def test_all_registration_families_accept_files_and_nested_packages(
             class ItemProvider(Provider): pass
             Alias = ItemProvider
         """,
-        "infra/tables" + suffix: """\
+        "domain/db" + suffix: """\
             from sqlmodel import SQLModel, Field
             class ItemTable(SQLModel, table=True):
                 __tablename__ = 'nested_discovery_item'
@@ -125,24 +107,16 @@ async def test_all_registration_families_accept_files_and_nested_packages(
     assert response.json() == [7]
     assert len(bootstrap.boot_mcp_tools()) == 1
     assert bootstrap.boot_mcp_tools()[0].tools[0].name == "mcp_items"
-    collections = bootstrap.boot_function_tools()
-    assert len(collections) == 1
-    async with make_async_container() as container:
-        executor = FunctionToolExecutor(collections, container)
-        assert len(executor.tools) == 1
-        result = await executor.invoke("list_items", {}, context=None)
-    assert result == [7]
 
 
 @pytest.mark.parametrize(
     "method,layer",
     [
         ("boot_routers", "routers"),
-        ("boot_function_tools", "function_tools"),
         ("boot_mcp_tools", "tools"),
         ("boot_providers", "providers"),
         ("boot_documents", "domain/documents"),
-        ("boot_sqlmodels", "infra/tables"),
+        ("load_models", "domain/db"),
     ],
 )
 def test_nested_registration_import_errors_propagate(

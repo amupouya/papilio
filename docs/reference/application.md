@@ -31,7 +31,7 @@ def setup_docs(app: FastAPI, *, docs_url: str='/docs', static_url: str='/static/
 
 ```python
 class Bootstrapper:
-    def __init__(self, base_pkgs: Sequence[str]=()) -> None:
+    def __init__(self, base_pkgs: Sequence[str]=(), *, models: str='domain.db') -> None:
         ...
 
     @cached_property
@@ -53,10 +53,7 @@ class Bootstrapper:
     def boot_mcp_tools(self) -> list[MCPRouter]:
         ...
 
-    def boot_function_tools(self) -> list[FunctionTools]:
-        ...
-
-    def boot_sqlmodels(self) -> None:
+    def load_models(self) -> None:
         ...
 
     def boot_providers(self) -> list[Provider]:

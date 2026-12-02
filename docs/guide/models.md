@@ -1,38 +1,35 @@
 # SQL models and fields
 
-An entity defines stored data, a table maps it to SQL, a DTO validates input, and an output schema defines the public response. Keeping these roles separate prevents a new internal column from changing your API accidentally.
+A stored model is a SQLModel table. Input DTOs validate incoming data, and output schemas select its public fields.
 
 ## Entity shapes
 
 | Entity | Built-in fields | Matching repository shape |
 | --- | --- | --- |
-| `BaseEntity` | Conversion tools only | `BackendRepository` |
-| `IdentifiedEntity` | `id` | `BackendIdentifiedRepository` |
-| `TimestampEntity` | `created_at`, `updated_at` | `BackendTimestampRepository` |
-| `PersistenceEntity` | ID and timestamps | `BackendPersistenceRepository` |
+| `Model` | Conversion tools only | `BackendRepo` |
+| `IdModel` | `id` | `BackendIdRepo` |
+| `TimedModel` | `created_at`, `updated_at` | `BackendTimedRepo` |
+| `Record` | ID and timestamps | `BackendRecordRepo` |
 
-Replace `Backend` with `PostgreSQL`, `SQLite`, or the selected database name. `VersionEntity` separately provides `version_num`. Incrementing it and implementing optimistic concurrency are application responsibilities.
+Replace `Backend` with `PG`, `SQLite`, or the selected database name. `Versioned` separately provides `version_num`. Incrementing it and implementing optimistic concurrency are application responsibilities.
 
-## Define an entity and table
+## Define a model in `domain/db.py`
 
 ```python
 from papilio.infra.db.schema.fields import CharField, IntField, JSONField
-from papilio.infra.db.schema.entity import IdentifiedEntity
-from papilio.infra.db.table import BaseTable
+from papilio.infra.db.models import IdModel
 
 
-class ProductModel(IdentifiedEntity):
+class Product(IdModel, table=True):
+    __tablename__ = "products"
+
     sku: str = CharField(40, unique=True)
     title: str = CharField(200, index=True)
     quantity: int = IntField(default=0)
     attributes: dict = JSONField(default_factory=dict)
-
-
-class ProductTable(ProductModel, BaseTable, table=True):
-    __tablename__ = "products"
 ```
 
-You can set the table name explicitly; otherwise BaseTable applies its naming convention. Use SQLAlchemy constraints and indexes in `__table_args__` for composite or specialized definitions.
+You can set the table name explicitly; otherwise Model derives it from the pluralized class name with a `tbl_` prefix. Use SQLAlchemy constraints and indexes in `__table_args__` for composite or specialized definitions.
 
 ## Choose a field helper
 
@@ -73,10 +70,10 @@ PostgreSQL `JSONBField` and `ArrayField` live in `papilio.infra.db.dialects.post
 ## Serialization and partial updates
 
 ```python
-product = ProductModel(sku="BOOK", title="Notebook", quantity=2)
+product = Product(sku="BOOK", title="Notebook", quantity=2)
 row = product.to_row()
 full = product.to_dict()
-patch = ProductModel.patch(quantity=5)
+patch = Product.patch(quantity=5)
 changes = patch.to_changes()
 assert changes == {"quantity": 5}
 ```

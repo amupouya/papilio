@@ -164,7 +164,7 @@ async def clean_db(pg: DBConnection[PGUnitOfWork], es: ESClient) -> None:
     """Empty every mapped table and read-model index (both discovered from the
     modules) between tests."""
     bootstrapper = get_bootstrapper()
-    bootstrapper.boot_sqlmodels()
+    bootstrapper.load_models()
     tables = [
         table
         for table in reversed(SQLModel.metadata.sorted_tables)

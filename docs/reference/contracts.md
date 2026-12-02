@@ -1,4 +1,4 @@
-# Repository contracts
+# Repo contracts
 
 [Permuted PostgreSQL fields](../guide/permuted-fields.md) use the same ordinary
 repository contracts below; generation does not add repository obligations.
@@ -7,7 +7,7 @@ Generated from this checkout. Code blocks show signatures; `...` replaces implem
 
 Single-underscore methods are protected extension tools. For inherited methods, follow the base class reference. Localized string values use Unicode escapes.
 
-## `papilio.infra.db.repositories.contracts.base`
+## `papilio.infra.db.repos.contracts.base`
 
 ### `ReaderContract`
 
@@ -20,11 +20,11 @@ class ReaderContract[U: UnitOfWork](ABC):
         ...
 ```
 
-### `RepositoryContract`
+### `RepoContract`
 
 ```python
-class RepositoryContract[T: BaseEntity](ABC):
-    table: type[T]
+class RepoContract[T: Model](ABC):
+    model: type[T]
 
     @abstractmethod
     async def get_all(self) -> Sequence[T]:
@@ -35,10 +35,10 @@ class RepositoryContract[T: BaseEntity](ABC):
         ...
 ```
 
-### `IdentifiedRepositoryContract`
+### `IdRepoContract`
 
 ```python
-class IdentifiedRepositoryContract[T: IdentifiedEntity](RepositoryContract[T]):
+class IdRepoContract[T: IdModel](RepoContract[T]):
 
     @abstractmethod
     async def get_by_id(self, id: int) -> T | None:
@@ -53,10 +53,10 @@ class IdentifiedRepositoryContract[T: IdentifiedEntity](RepositoryContract[T]):
         ...
 ```
 
-### `TimestampRepositoryContract`
+### `TimedRepoContract`
 
 ```python
-class TimestampRepositoryContract[T: TimestampEntity](RepositoryContract[T]):
+class TimedRepoContract[T: TimedModel](RepoContract[T]):
 
     @abstractmethod
     def get_stream_range(self, start: datetime, end: datetime, batch_size: int=100) -> AsyncIterator[T]:
@@ -99,14 +99,14 @@ class TimestampRepositoryContract[T: TimestampEntity](RepositoryContract[T]):
         ...
 ```
 
-### `PersistenceRepositoryContract`
+### `RecordRepoContract`
 
 ```python
-class PersistenceRepositoryContract[T: PersistenceEntity](IdentifiedRepositoryContract[T], TimestampRepositoryContract[T]):
+class RecordRepoContract[T: Record](IdRepoContract[T], TimedRepoContract[T]):
     ...
 ```
 
-## `papilio.infra.db.repositories.contracts.mariadb`
+## `papilio.infra.db.repos.contracts.mariadb`
 
 ### `MariaDBReaderContract`
 
@@ -118,10 +118,10 @@ class MariaDBReaderContract(ReaderContract[MariaDBUnitOfWork]):
         ...
 ```
 
-### `MariaDBRepositoryContract`
+### `MariaDBRepoContract`
 
 ```python
-class MariaDBRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class MariaDBRepoContract[T: Model](RepoContract[T]):
 
     @abstractmethod
     async def create(self, data: T) -> T:
@@ -156,10 +156,10 @@ class MariaDBRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         ...
 ```
 
-### `MariaDBIdentifiedRepositoryContract`
+### `MariaDBIdRepoContract`
 
 ```python
-class MariaDBIdentifiedRepositoryContract[T: IdentifiedEntity](MariaDBRepositoryContract[T], IdentifiedRepositoryContract[T]):
+class MariaDBIdRepoContract[T: IdModel](MariaDBRepoContract[T], IdRepoContract[T]):
 
     @abstractmethod
     async def remove_by_id(self, id: int) -> T | None:
@@ -190,21 +190,21 @@ class MariaDBIdentifiedRepositoryContract[T: IdentifiedEntity](MariaDBRepository
         ...
 ```
 
-### `MariaDBTimestampRepositoryContract`
+### `MariaDBTimedRepoContract`
 
 ```python
-class MariaDBTimestampRepositoryContract[T: TimestampEntity](MariaDBRepositoryContract[T], TimestampRepositoryContract[T]):
+class MariaDBTimedRepoContract[T: TimedModel](MariaDBRepoContract[T], TimedRepoContract[T]):
     ...
 ```
 
-### `MariaDBPersistenceRepositoryContract`
+### `MariaDBRecordRepoContract`
 
 ```python
-class MariaDBPersistenceRepositoryContract[T: PersistenceEntity](MariaDBIdentifiedRepositoryContract[T], MariaDBTimestampRepositoryContract[T], PersistenceRepositoryContract[T]):
+class MariaDBRecordRepoContract[T: Record](MariaDBIdRepoContract[T], MariaDBTimedRepoContract[T], RecordRepoContract[T]):
     ...
 ```
 
-## `papilio.infra.db.repositories.contracts.mssql`
+## `papilio.infra.db.repos.contracts.mssql`
 
 ### `MSSQLReaderContract`
 
@@ -216,10 +216,10 @@ class MSSQLReaderContract(ReaderContract[MSSQLUnitOfWork]):
         ...
 ```
 
-### `MSSQLRepositoryContract`
+### `MSSQLRepoContract`
 
 ```python
-class MSSQLRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class MSSQLRepoContract[T: Model](RepoContract[T]):
 
     @abstractmethod
     async def create(self, data: T) -> T:
@@ -238,10 +238,10 @@ class MSSQLRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         ...
 ```
 
-### `MSSQLIdentifiedRepositoryContract`
+### `MSSQLIdRepoContract`
 
 ```python
-class MSSQLIdentifiedRepositoryContract[T: IdentifiedEntity](MSSQLRepositoryContract[T], IdentifiedRepositoryContract[T]):
+class MSSQLIdRepoContract[T: IdModel](MSSQLRepoContract[T], IdRepoContract[T]):
 
     @abstractmethod
     async def remove_by_id(self, id: int) -> T | None:
@@ -272,21 +272,21 @@ class MSSQLIdentifiedRepositoryContract[T: IdentifiedEntity](MSSQLRepositoryCont
         ...
 ```
 
-### `MSSQLTimestampRepositoryContract`
+### `MSSQLTimedRepoContract`
 
 ```python
-class MSSQLTimestampRepositoryContract[T: TimestampEntity](MSSQLRepositoryContract[T], TimestampRepositoryContract[T]):
+class MSSQLTimedRepoContract[T: TimedModel](MSSQLRepoContract[T], TimedRepoContract[T]):
     ...
 ```
 
-### `MSSQLPersistenceRepositoryContract`
+### `MSSQLRecordRepoContract`
 
 ```python
-class MSSQLPersistenceRepositoryContract[T: PersistenceEntity](MSSQLIdentifiedRepositoryContract[T], MSSQLTimestampRepositoryContract[T], PersistenceRepositoryContract[T]):
+class MSSQLRecordRepoContract[T: Record](MSSQLIdRepoContract[T], MSSQLTimedRepoContract[T], RecordRepoContract[T]):
     ...
 ```
 
-## `papilio.infra.db.repositories.contracts.mysql`
+## `papilio.infra.db.repos.contracts.mysql`
 
 ### `MySQLReaderContract`
 
@@ -298,10 +298,10 @@ class MySQLReaderContract(ReaderContract[MySQLUnitOfWork]):
         ...
 ```
 
-### `MySQLRepositoryContract`
+### `MySQLRepoContract`
 
 ```python
-class MySQLRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class MySQLRepoContract[T: Model](RepoContract[T]):
 
     @abstractmethod
     async def create(self, data: T) -> T:
@@ -340,10 +340,10 @@ class MySQLRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         ...
 ```
 
-### `MySQLIdentifiedRepositoryContract`
+### `MySQLIdRepoContract`
 
 ```python
-class MySQLIdentifiedRepositoryContract[T: IdentifiedEntity](MySQLRepositoryContract[T], IdentifiedRepositoryContract[T]):
+class MySQLIdRepoContract[T: IdModel](MySQLRepoContract[T], IdRepoContract[T]):
 
     @abstractmethod
     async def remove_by_id(self, id: int) -> int:
@@ -374,21 +374,21 @@ class MySQLIdentifiedRepositoryContract[T: IdentifiedEntity](MySQLRepositoryCont
         ...
 ```
 
-### `MySQLTimestampRepositoryContract`
+### `MySQLTimedRepoContract`
 
 ```python
-class MySQLTimestampRepositoryContract[T: TimestampEntity](MySQLRepositoryContract[T], TimestampRepositoryContract[T]):
+class MySQLTimedRepoContract[T: TimedModel](MySQLRepoContract[T], TimedRepoContract[T]):
     ...
 ```
 
-### `MySQLPersistenceRepositoryContract`
+### `MySQLRecordRepoContract`
 
 ```python
-class MySQLPersistenceRepositoryContract[T: PersistenceEntity](MySQLIdentifiedRepositoryContract[T], MySQLTimestampRepositoryContract[T], PersistenceRepositoryContract[T]):
+class MySQLRecordRepoContract[T: Record](MySQLIdRepoContract[T], MySQLTimedRepoContract[T], RecordRepoContract[T]):
     ...
 ```
 
-## `papilio.infra.db.repositories.contracts.oracle`
+## `papilio.infra.db.repos.contracts.oracle`
 
 ### `OracleReaderContract`
 
@@ -400,10 +400,10 @@ class OracleReaderContract(ReaderContract[OracleUnitOfWork]):
         ...
 ```
 
-### `OracleRepositoryContract`
+### `OracleRepoContract`
 
 ```python
-class OracleRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class OracleRepoContract[T: Model](RepoContract[T]):
 
     @abstractmethod
     async def create(self, data: T) -> T:
@@ -422,10 +422,10 @@ class OracleRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         ...
 ```
 
-### `OracleIdentifiedRepositoryContract`
+### `OracleIdRepoContract`
 
 ```python
-class OracleIdentifiedRepositoryContract[T: IdentifiedEntity](OracleRepositoryContract[T], IdentifiedRepositoryContract[T]):
+class OracleIdRepoContract[T: IdModel](OracleRepoContract[T], IdRepoContract[T]):
 
     @abstractmethod
     async def remove_by_id(self, id: int) -> T | None:
@@ -456,21 +456,21 @@ class OracleIdentifiedRepositoryContract[T: IdentifiedEntity](OracleRepositoryCo
         ...
 ```
 
-### `OracleTimestampRepositoryContract`
+### `OracleTimedRepoContract`
 
 ```python
-class OracleTimestampRepositoryContract[T: TimestampEntity](OracleRepositoryContract[T], TimestampRepositoryContract[T]):
+class OracleTimedRepoContract[T: TimedModel](OracleRepoContract[T], TimedRepoContract[T]):
     ...
 ```
 
-### `OraclePersistenceRepositoryContract`
+### `OracleRecordRepoContract`
 
 ```python
-class OraclePersistenceRepositoryContract[T: PersistenceEntity](OracleIdentifiedRepositoryContract[T], OracleTimestampRepositoryContract[T], PersistenceRepositoryContract[T]):
+class OracleRecordRepoContract[T: Record](OracleIdRepoContract[T], OracleTimedRepoContract[T], RecordRepoContract[T]):
     ...
 ```
 
-## `papilio.infra.db.repositories.contracts.postgresql`
+## `papilio.infra.db.repos.contracts.postgresql`
 
 ### `PGReaderContract`
 
@@ -482,10 +482,10 @@ class PGReaderContract(ReaderContract[PGUnitOfWork]):
         ...
 ```
 
-### `PGRepositoryContract`
+### `PGRepoContract`
 
 ```python
-class PGRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class PGRepoContract[T: Model](RepoContract[T]):
 
     @abstractmethod
     async def create(self, data: T) -> T:
@@ -560,10 +560,10 @@ class PGRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         ...
 ```
 
-### `PGIdentifiedRepositoryContract`
+### `PGIdRepoContract`
 
 ```python
-class PGIdentifiedRepositoryContract[T: IdentifiedEntity](PGRepositoryContract[T], IdentifiedRepositoryContract[T]):
+class PGIdRepoContract[T: IdModel](PGRepoContract[T], IdRepoContract[T]):
 
     @abstractmethod
     async def remove_by_id(self, id: int) -> T | None:
@@ -586,21 +586,21 @@ class PGIdentifiedRepositoryContract[T: IdentifiedEntity](PGRepositoryContract[T
         ...
 ```
 
-### `PGTimestampRepositoryContract`
+### `PGTimedRepoContract`
 
 ```python
-class PGTimestampRepositoryContract[T: TimestampEntity](PGRepositoryContract[T], TimestampRepositoryContract[T]):
+class PGTimedRepoContract[T: TimedModel](PGRepoContract[T], TimedRepoContract[T]):
     ...
 ```
 
-### `PGPersistenceRepositoryContract`
+### `PGRecordRepoContract`
 
 ```python
-class PGPersistenceRepositoryContract[T: PersistenceEntity](PGIdentifiedRepositoryContract[T], PGTimestampRepositoryContract[T], PersistenceRepositoryContract[T]):
+class PGRecordRepoContract[T: Record](PGIdRepoContract[T], PGTimedRepoContract[T], RecordRepoContract[T]):
     ...
 ```
 
-## `papilio.infra.db.repositories.contracts.sqlite`
+## `papilio.infra.db.repos.contracts.sqlite`
 
 ### `SQLiteReaderContract`
 
@@ -612,10 +612,10 @@ class SQLiteReaderContract(ReaderContract[SQLiteUnitOfWork]):
         ...
 ```
 
-### `SQLiteRepositoryContract`
+### `SQLiteRepoContract`
 
 ```python
-class SQLiteRepositoryContract[T: BaseEntity](RepositoryContract[T]):
+class SQLiteRepoContract[T: Model](RepoContract[T]):
 
     @abstractmethod
     async def create(self, data: T) -> T:
@@ -650,10 +650,10 @@ class SQLiteRepositoryContract[T: BaseEntity](RepositoryContract[T]):
         ...
 ```
 
-### `SQLiteIdentifiedRepositoryContract`
+### `SQLiteIdRepoContract`
 
 ```python
-class SQLiteIdentifiedRepositoryContract[T: IdentifiedEntity](SQLiteRepositoryContract[T], IdentifiedRepositoryContract[T]):
+class SQLiteIdRepoContract[T: IdModel](SQLiteRepoContract[T], IdRepoContract[T]):
 
     @abstractmethod
     async def remove_by_id(self, id: int) -> T | None:
@@ -684,16 +684,16 @@ class SQLiteIdentifiedRepositoryContract[T: IdentifiedEntity](SQLiteRepositoryCo
         ...
 ```
 
-### `SQLiteTimestampRepositoryContract`
+### `SQLiteTimedRepoContract`
 
 ```python
-class SQLiteTimestampRepositoryContract[T: TimestampEntity](SQLiteRepositoryContract[T], TimestampRepositoryContract[T]):
+class SQLiteTimedRepoContract[T: TimedModel](SQLiteRepoContract[T], TimedRepoContract[T]):
     ...
 ```
 
-### `SQLitePersistenceRepositoryContract`
+### `SQLiteRecordRepoContract`
 
 ```python
-class SQLitePersistenceRepositoryContract[T: PersistenceEntity](SQLiteIdentifiedRepositoryContract[T], SQLiteTimestampRepositoryContract[T], PersistenceRepositoryContract[T]):
+class SQLiteRecordRepoContract[T: Record](SQLiteIdRepoContract[T], SQLiteTimedRepoContract[T], RecordRepoContract[T]):
     ...
 ```

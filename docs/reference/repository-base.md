@@ -5,9 +5,9 @@ the appropriate entity shape and adds its native write contract and builders.
 `T` is the entity type; `U` is the UnitOfWork type. Backend constructors name
 that UoW explicitly for dependency injection.
 
-`Repository` provides reads and streaming. `IdentifiedRepository` adds ID reads
-and paging. `TimestampRepository` adds time filters;
-`PersistenceRepository` combines both and orders by `created_at`, then `id`.
+`Repo` provides reads and streaming. `IdRepo` adds ID reads
+and paging. `TimedRepo` adds time filters;
+`RecordRepo` combines both and orders by `created_at`, then `id`.
 `Reader` only stores the execution context for application-defined queries.
 There are no insert, update, delete or upsert obligations in this base, including
 protected native builders. PostgreSQL retains its filtered read overrides.
@@ -16,7 +16,7 @@ Code blocks show signatures; `...` replaces implementation bodies. See
 [contracts](contracts.md) for abstract obligations and the backend references
 for native operations.
 
-## `papilio.infra.db.repositories.base`
+## `papilio.infra.db.repos.base`
 
 ### `Reader`
 
@@ -27,10 +27,10 @@ class Reader[U: UnitOfWork](ReaderContract[U]):
         ...
 ```
 
-### `Repository`
+### `Repo`
 
 ```python
-class Repository[T: BaseEntity, U: UnitOfWork](RepositoryContract[T]):
+class Repo[T: Model, U: UnitOfWork](RepoContract[T]):
 
     def __init__(self, uow: U) -> None:
         ...
@@ -42,10 +42,10 @@ class Repository[T: BaseEntity, U: UnitOfWork](RepositoryContract[T]):
         ...
 ```
 
-### `IdentifiedRepository`
+### `IdRepo`
 
 ```python
-class IdentifiedRepository[T: IdentifiedEntity, U: UnitOfWork](Repository[T, U], IdentifiedRepositoryContract[T]):
+class IdRepo[T: IdModel, U: UnitOfWork](Repo[T, U], IdRepoContract[T]):
 
     async def get_by_id(self, id: int) -> T | None:
         ...
@@ -57,10 +57,10 @@ class IdentifiedRepository[T: IdentifiedEntity, U: UnitOfWork](Repository[T, U],
         ...
 ```
 
-### `TimestampRepository`
+### `TimedRepo`
 
 ```python
-class TimestampRepository[T: TimestampEntity, U: UnitOfWork](Repository[T, U], TimestampRepositoryContract[T]):
+class TimedRepo[T: TimedModel, U: UnitOfWork](Repo[T, U], TimedRepoContract[T]):
 
     def _time_query(self):
         ...
@@ -102,10 +102,10 @@ class TimestampRepository[T: TimestampEntity, U: UnitOfWork](Repository[T, U], T
         ...
 ```
 
-### `PersistenceRepository`
+### `RecordRepo`
 
 ```python
-class PersistenceRepository[T: PersistenceEntity, U: UnitOfWork](IdentifiedRepository[T, U], TimestampRepository[T, U], PersistenceRepositoryContract[T]):
+class RecordRepo[T: Record, U: UnitOfWork](IdRepo[T, U], TimedRepo[T, U], RecordRepoContract[T]):
 
     def _time_query(self):
         ...

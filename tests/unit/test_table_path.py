@@ -21,7 +21,7 @@ def table_package(tmp_path, monkeypatch):
         "feature/__init__.py": "",
         "feature/domain/__init__.py": "",
         "feature/infra/__init__.py": "",
-        "feature/infra/tables.py": "source = 'default'\n",
+        "feature/domain/db.py": "source = 'default'\n",
         "feature/infra/pg/__init__.py": "",
         "feature/infra/pg/tables/__init__.py": "",
         "feature/infra/pg/tables/records.py": "source = 'postgresql'\n",
@@ -41,17 +41,17 @@ def table_package(tmp_path, monkeypatch):
 @pytest.mark.parametrize("custom", [False, True])
 def test_discovery_uses_only_selected_table_path(table_package, custom):
     bootstrap = (
-        Bootstrapper((table_package,), tables_path="infra.pg.tables")
+        Bootstrapper((table_package,), models="infra.pg.tables")
         if custom
         else Bootstrapper((table_package,))
     )
-    bootstrap.boot_sqlmodels()
-    path = "infra.pg.tables.records" if custom else "infra.tables"
+    bootstrap.load_models()
+    path = "infra.pg.tables.records" if custom else "domain.db"
     imported = sys.modules[f"{table_package}.feature.{path}"]
     assert imported.source == ("postgresql" if custom else "default")
-    other = "infra.tables" if custom else "infra.pg.tables.records"
+    other = "domain.db" if custom else "infra.pg.tables.records"
     assert f"{table_package}.feature.{other}" not in sys.modules
-    bootstrap.boot_sqlmodels()
+    bootstrap.load_models()
     assert sys.modules[f"{table_package}.feature.{path}"] is imported
 
 
@@ -61,13 +61,13 @@ def test_custom_file_and_broken_import_keep_native_semantics(
     root = tmp_path / table_package / "feature" / "infra" / "pg"
     source = root / "other.py"
     source.write_text("import table_path_missing_dependency\n")
-    bootstrap = Bootstrapper((table_package,), tables_path="infra.pg.absent")
-    bootstrap.boot_sqlmodels()
-    bootstrap.tables_path = "infra.pg.other"
+    bootstrap = Bootstrapper((table_package,), models="infra.pg.absent")
+    bootstrap.load_models()
+    bootstrap.models = "infra.pg.other"
     with pytest.raises(ModuleNotFoundError, match="table_path_missing"):
-        bootstrap.boot_sqlmodels()
+        bootstrap.load_models()
     source.write_text("source = 'file'\n")
-    bootstrap.boot_sqlmodels()
+    bootstrap.load_models()
     assert sys.modules[f"{table_package}.feature.infra.pg.other"].source == (
         "file"
     )
@@ -76,24 +76,24 @@ def test_custom_file_and_broken_import_keep_native_semantics(
 def test_configured_bootstrapper_preserves_default_and_custom_path(
     table_package, monkeypatch
 ):
-    assert AppConfig().tables_path == "infra.tables"
+    assert AppConfig().models == "domain.db"
     settings = Settings.model_validate(
         yaml.safe_load(project.files("shop", "Shop")["config.yml"])
     )
     settings.app.modules = [table_package]
-    settings.app.tables_path = "infra.pg.tables"
+    settings.app.models = "infra.pg.tables"
     monkeypatch.setattr(
         "papilio.core.bootstrap.get_settings", lambda: settings
     )
     get_bootstrapper.cache_clear()
     try:
         bootstrap = get_bootstrapper()
-        bootstrap.boot_sqlmodels()
-        assert bootstrap.tables_path == "infra.pg.tables"
+        bootstrap.load_models()
+        assert bootstrap.models == "infra.pg.tables"
         assert (
             f"{table_package}.feature.infra.pg.tables.records" in sys.modules
         )
-        assert f"{table_package}.feature.infra.tables" not in sys.modules
+        assert f"{table_package}.feature.domain.db" not in sys.modules
     finally:
         get_bootstrapper.cache_clear()
 
@@ -106,7 +106,7 @@ async def test_factories_honor_custom_table_path(
         yaml.safe_load(project.files("shop", "Shop")["config.yml"])
     )
     settings.app.modules = [table_package]
-    settings.app.tables_path = "infra.pg.tables"
+    settings.app.models = "infra.pg.tables"
     if standalone_mcp:
         pytest.importorskip("mcp")
         from papilio.mcp.application import create_app as create_mcp_app
@@ -118,6 +118,12 @@ async def test_factories_honor_custom_table_path(
         assert (
             f"{table_package}.feature.infra.pg.tables.records" in sys.modules
         )
-        assert f"{table_package}.feature.infra.tables" not in sys.modules
+        assert f"{table_package}.feature.domain.db" not in sys.modules
     finally:
         await app.state.dishka_container.close()
+
+
+def test_existing_explicit_path_survives_the_config_rename():
+    config = AppConfig.model_validate({"tables_path": "infra.pg.tables"})
+    assert config.models == "infra.pg.tables"
+    assert "tables_path" not in config.model_dump()

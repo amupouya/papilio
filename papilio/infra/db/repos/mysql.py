@@ -12,25 +12,25 @@ from sqlalchemy.sql.elements import ColumnClause
 from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import col
 
-from papilio.infra.db.repositories.base import (
-    IdentifiedRepository,
-    PersistenceRepository,
+from papilio.infra.db.models import (
+    IdModel,
+    Model,
+    Record,
+    TimedModel,
+)
+from papilio.infra.db.repos.base import (
+    IdRepo,
     Reader,
-    Repository,
-    TimestampRepository,
+    RecordRepo,
+    Repo,
+    TimedRepo,
 )
-from papilio.infra.db.repositories.contracts.mysql import (
-    MySQLIdentifiedRepositoryContract,
-    MySQLPersistenceRepositoryContract,
+from papilio.infra.db.repos.contracts.mysql import (
+    MySQLIdRepoContract,
     MySQLReaderContract,
-    MySQLRepositoryContract,
-    MySQLTimestampRepositoryContract,
-)
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    IdentifiedEntity,
-    PersistenceEntity,
-    TimestampEntity,
+    MySQLRecordRepoContract,
+    MySQLRepoContract,
+    MySQLTimedRepoContract,
 )
 from papilio.infra.db.uow import MySQLUnitOfWork
 
@@ -42,9 +42,7 @@ class MySQLReader(Reader[MySQLUnitOfWork], MySQLReaderContract):
         super().__init__(uow)
 
 
-class MySQLRepository[T: BaseEntity](
-    Repository[T, MySQLUnitOfWork], MySQLRepositoryContract[T]
-):
+class MySQLRepo[T: Model](Repo[T, MySQLUnitOfWork], MySQLRepoContract[T]):
     def __init__(self, uow: MySQLUnitOfWork):
         super().__init__(uow)
 
@@ -56,7 +54,7 @@ class MySQLRepository[T: BaseEntity](
         changes: Mapping[ColumnClause[Any], Any] | None = None,
     ) -> Insert:
         """Build one native upsert without RETURNING or execution."""
-        stmt = dialect_insert(self.table).values(row)
+        stmt = dialect_insert(self.model).values(row)
         assignments = {
             field.key: stmt.inserted[field.key] for field in update_columns
         }
@@ -75,7 +73,7 @@ class MySQLRepository[T: BaseEntity](
         changes: Mapping[ColumnClause[Any], Any] | None = None,
     ) -> Insert:
         """Build a batch using only the supplied insertion columns."""
-        stmt = dialect_insert(self.table).values(
+        stmt = dialect_insert(self.model).values(
             [
                 {field: row[name] for name, field in insert_columns.items()}
                 for row in rows
@@ -143,7 +141,7 @@ class MySQLRepository[T: BaseEntity](
         ).subquery(name)
 
     async def create(self, data: T) -> T:
-        record = self.table(**data.to_row())
+        record = self.model(**data.to_row())
         self.uow.session.add(record)
         await self.uow.flush()
         await self.uow.refresh(record)
@@ -156,7 +154,7 @@ class MySQLRepository[T: BaseEntity](
         insert_columns: Mapping[str, ColumnClause[Any]],
     ) -> Insert:
         """Build a native batch INSERT with explicit insertion columns."""
-        stmt = dialect_insert(self.table).values(
+        stmt = dialect_insert(self.model).values(
             [
                 {field: row[key] for key, field in insert_columns.items()}
                 for row in rows
@@ -180,15 +178,15 @@ class MySQLRepository[T: BaseEntity](
         return cast(CursorResult[Any], result).rowcount
 
 
-class MySQLIdentifiedRepository[T: IdentifiedEntity](
-    MySQLRepository[T],
-    IdentifiedRepository[T, MySQLUnitOfWork],
-    MySQLIdentifiedRepositoryContract[T],
+class MySQLIdRepo[T: IdModel](
+    MySQLRepo[T],
+    IdRepo[T, MySQLUnitOfWork],
+    MySQLIdRepoContract[T],
 ):
     async def remove_by_id(self, id: int) -> int:
         stmt = (
-            delete(self.table)
-            .where(col(self.table.id) == id)
+            delete(self.model)
+            .where(col(self.model.id) == id)
             .execution_options(synchronize_session=False)
         )
         result = await self.uow.execute(stmt)
@@ -196,8 +194,8 @@ class MySQLIdentifiedRepository[T: IdentifiedEntity](
 
     async def remove_by_ids(self, ids: Sequence[int]) -> int:
         stmt = (
-            delete(self.table)
-            .where(col(self.table.id).in_(ids))
+            delete(self.model)
+            .where(col(self.model.id).in_(ids))
             .execution_options(synchronize_session=False)
         )
         result = await self.uow.execute(stmt)
@@ -205,8 +203,8 @@ class MySQLIdentifiedRepository[T: IdentifiedEntity](
 
     async def update_by_id(self, id: int, changes: Mapping[str, Any]) -> int:
         stmt = (
-            update(self.table)
-            .where(col(self.table.id) == id)
+            update(self.model)
+            .where(col(self.model.id) == id)
             .values(**changes)
             .execution_options(synchronize_session=False)
         )
@@ -217,8 +215,8 @@ class MySQLIdentifiedRepository[T: IdentifiedEntity](
         self, ids: Sequence[int], changes: Mapping[str, Any]
     ) -> int:
         stmt = (
-            update(self.table)
-            .where(col(self.table.id).in_(ids))
+            update(self.model)
+            .where(col(self.model.id).in_(ids))
             .values(**changes)
             .execution_options(synchronize_session=False)
         )
@@ -238,11 +236,11 @@ class MySQLIdentifiedRepository[T: IdentifiedEntity](
         grid = self._values_grid(
             [item.to_row() for item in data],
             columns={
-                "id": cast(ColumnClause[Any], col(self.table.id)),
+                "id": cast(ColumnClause[Any], col(self.model.id)),
                 **update_columns,
             },
         )
-        stmt = update(self.table).where(col(self.table.id) == grid.c.id)
+        stmt = update(self.model).where(col(self.model.id) == grid.c.id)
         stmt = stmt.values(
             {field: grid.c[key] for key, field in update_columns.items()}
         )
@@ -261,18 +259,18 @@ class MySQLIdentifiedRepository[T: IdentifiedEntity](
         return cast(CursorResult[Any], result).rowcount
 
 
-class MySQLTimestampRepository[T: TimestampEntity](
-    MySQLRepository[T],
-    TimestampRepository[T, MySQLUnitOfWork],
-    MySQLTimestampRepositoryContract[T],
+class MySQLTimedRepo[T: TimedModel](
+    MySQLRepo[T],
+    TimedRepo[T, MySQLUnitOfWork],
+    MySQLTimedRepoContract[T],
 ):
     pass
 
 
-class MySQLPersistenceRepository[T: PersistenceEntity](
-    MySQLIdentifiedRepository[T],
-    MySQLTimestampRepository[T],
-    PersistenceRepository[T, MySQLUnitOfWork],
-    MySQLPersistenceRepositoryContract[T],
+class MySQLRecordRepo[T: Record](
+    MySQLIdRepo[T],
+    MySQLTimedRepo[T],
+    RecordRepo[T, MySQLUnitOfWork],
+    MySQLRecordRepoContract[T],
 ):
     pass

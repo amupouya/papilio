@@ -27,23 +27,22 @@ from sqlmodel import Field
 from papilio.errors.exceptions import ConflictException
 from papilio.infra.db.connection import DBConnection
 from papilio.infra.db.dialects.oracle import OracleJSON
-from papilio.infra.db.repositories.backends import (
+from papilio.infra.db.models import (
+    Model,
+    Record,
+    TimedModel,
+    Versioned,
+)
+from papilio.infra.db.repos import (
     mariadb as maria_repos,
 )
-from papilio.infra.db.repositories.backends import mssql as ms_repos
-from papilio.infra.db.repositories.backends import mysql as my_repos
-from papilio.infra.db.repositories.backends import oracle as ora_repos
-from papilio.infra.db.repositories.backends import (
+from papilio.infra.db.repos import mssql as ms_repos
+from papilio.infra.db.repos import mysql as my_repos
+from papilio.infra.db.repos import oracle as ora_repos
+from papilio.infra.db.repos import (
     postgresql as pg_repos,
 )
-from papilio.infra.db.repositories.backends import sqlite as lite_repos
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    PersistenceEntity,
-    TimestampEntity,
-    VersionEntity,
-)
-from papilio.infra.db.table import BaseTable
+from papilio.infra.db.repos import sqlite as lite_repos
 from papilio.infra.db.tools.conflicts import handle_conflicts
 from papilio.infra.db.tools.decorators import transactional
 from papilio.infra.db.transaction import transaction
@@ -57,7 +56,7 @@ from papilio.infra.db.uow import (
 )
 
 
-class ProbeEntity(PersistenceEntity, VersionEntity):
+class RepoProbe(Record, Versioned, table=True):
     code: str = Field(max_length=64, unique=True)
     quantity: int = Field(default=0)
     note: str | None = Field(
@@ -81,56 +80,44 @@ class ProbeEntity(PersistenceEntity, VersionEntity):
     )
 
 
-class RepositoryProbeTable(ProbeEntity, BaseTable, table=True):
-    pass
-
-
-class CodeEntity(BaseEntity):
+class Code(Model, table=True):
     code: str = Field(primary_key=True)
 
 
-class CodeTable(CodeEntity, BaseTable, table=True):
-    pass
-
-
-class DatedEntity(TimestampEntity):
+class Dated(TimedModel, table=True):
     code: str = Field(primary_key=True)
 
 
-class DatedTable(DatedEntity, BaseTable, table=True):
-    pass
+class SQLiteProbe(lite_repos.SQLiteRecordRepo[RepoProbe]):
+    model = RepoProbe
 
 
-class SQLiteProbe(lite_repos.SQLitePersistenceRepository[ProbeEntity]):
-    table = RepositoryProbeTable
+class MySQLProbe(my_repos.MySQLRecordRepo[RepoProbe]):
+    model = RepoProbe
 
 
-class MySQLProbe(my_repos.MySQLPersistenceRepository[ProbeEntity]):
-    table = RepositoryProbeTable
+class PGProbe(pg_repos.PGRecordRepo[RepoProbe]):
+    model = RepoProbe
 
 
-class PGProbe(pg_repos.PGPersistenceRepository[ProbeEntity]):
-    table = RepositoryProbeTable
+class MariaDBProbe(maria_repos.MariaDBRecordRepo[RepoProbe]):
+    model = RepoProbe
 
 
-class MariaDBProbe(maria_repos.MariaDBPersistenceRepository[ProbeEntity]):
-    table = RepositoryProbeTable
+class OracleProbe(ora_repos.OracleRecordRepo[RepoProbe]):
+    model = RepoProbe
 
 
-class OracleProbe(ora_repos.OraclePersistenceRepository[ProbeEntity]):
-    table = RepositoryProbeTable
+class MSSQLProbe(ms_repos.MSSQLRecordRepo[RepoProbe]):
+    model = RepoProbe
 
 
-class MSSQLProbe(ms_repos.MSSQLPersistenceRepository[ProbeEntity]):
-    table = RepositoryProbeTable
+class CodeRepo(lite_repos.SQLiteRepo[Code]):
+    model = Code
 
 
-class CodeRepository(lite_repos.SQLiteRepository[CodeEntity]):
-    table = CodeTable
-
-
-class DatedRepository(lite_repos.SQLiteTimestampRepository[DatedEntity]):
-    table = DatedTable
+class DatedRepo(lite_repos.SQLiteTimedRepo[Dated]):
+    model = Dated
 
 
 FAMILIES = [
@@ -145,18 +132,16 @@ FAMILIES = [
 
 @pytest.mark.parametrize("module,prefix,upsert", FAMILIES)
 def test_four_shapes_and_only_supported_capabilities(module, prefix, upsert):
-    for shape in ("", "Identified", "Timestamp", "Persistence"):
-        cls = vars(module)[f"{prefix}{shape}Repository"]
+    for shape in ("", "Id", "Timed", "Record"):
+        cls = vars(module)[f"{prefix}{shape}Repo"]
         supports_upsert = upsert
         assert hasattr(cls, "upsert") is supports_upsert
         assert hasattr(cls, "bulk_upsert") is supports_upsert
         assert hasattr(cls, "_upsert_stmt") is supports_upsert
         assert hasattr(cls, "_bulk_upsert_stmt") is supports_upsert
-        assert hasattr(cls, "get_by_id") is (
-            shape in ("Identified", "Persistence")
-        )
+        assert hasattr(cls, "get_by_id") is (shape in ("Id", "Record"))
         assert hasattr(cls, "get_stream_range") is (
-            shape in ("Timestamp", "Persistence")
+            shape in ("Timed", "Record")
         )
     tree = ast.parse(Path(module.__file__).read_text())
     for node in ast.walk(tree):
@@ -188,9 +173,7 @@ def test_four_shapes_and_only_supported_capabilities(module, prefix, upsert):
     ],
 )
 def test_schema_compilation(dialect):
-    ddl = str(
-        CreateTable(RepositoryProbeTable.__table__).compile(dialect=dialect)
-    )
+    ddl = str(CreateTable(RepoProbe.__table__).compile(dialect=dialect))
     assert "CURRENT_TIMESTAMP" in ddl
 
 
@@ -236,7 +219,7 @@ async def runtime(request, tmp_path):
         "mssql": MSSQLProbe,
     }
     repo_type = repositories[backend]
-    table = RepositoryProbeTable.__table__
+    table = RepoProbe.__table__
     created = False
     try:
         async with db.engine.begin() as conn:
@@ -254,7 +237,7 @@ async def update_probe_batch(repo, data, *, columns):
     if isinstance(repo, PGProbe):
         return await repo.bulk_update(
             [item.to_row() for item in data],
-            key_columns=[RepositoryProbeTable.__table__.c.id],
+            key_columns=[RepoProbe.__table__.c.id],
             update_columns=columns,
         )
     return await repo.bulk_update(
@@ -266,15 +249,15 @@ async def test_defaults_patch_bulk_and_rollback(runtime):
     db, repo_type = runtime.db, runtime.repo_type
     async with db.uow() as unit, transaction():
         repo = repo_type(unit)
-        first = await repo.create(ProbeEntity(code="a", quantity=1))
+        first = await repo.create(RepoProbe(code="a", quantity=1))
         assert first.id is not None and first.created_at is not None
         assert first.note == "fallback"
         data = [
-            ProbeEntity(code="b", quantity=2, note=None),
-            ProbeEntity(code="c", quantity=3),
+            RepoProbe(code="b", quantity=2, note=None),
+            RepoProbe(code="c", quantity=3),
         ]
         if runtime.backend in ("mysql", "mysql-orm"):
-            columns = RepositoryProbeTable.__table__.c
+            columns = RepoProbe.__table__.c
             # Separate input shapes explicitly: NULL versus omitted default.
             assert (
                 await repo.bulk_insert(
@@ -312,16 +295,16 @@ async def test_defaults_patch_bulk_and_rollback(runtime):
         rows = await update_probe_batch(
             repo,
             [
-                ProbeEntity.patch(
+                RepoProbe.patch(
                     id=by_code["a"].id, quantity=10, attributes={"ok": True}
                 ),
-                ProbeEntity.patch(
+                RepoProbe.patch(
                     id=by_code["b"].id, quantity=20, attributes={"ok": False}
                 ),
             ],
             columns=[
-                RepositoryProbeTable.__table__.c.quantity,
-                RepositoryProbeTable.__table__.c.attributes,
+                RepoProbe.__table__.c.quantity,
+                RepoProbe.__table__.c.attributes,
             ],
         )
         if runtime.backend in ("mysql", "mysql-orm", "mariadb"):
@@ -342,11 +325,11 @@ async def test_defaults_patch_bulk_and_rollback(runtime):
         assert await repo.get_by_id(by_code["b"].id) is None
     with pytest.raises(RuntimeError, match="rollback"):
         async with db.uow() as unit, transaction():
-            await repo_type(unit).create(ProbeEntity(code="rolled-back"))
+            await repo_type(unit).create(RepoProbe(code="rolled-back"))
             raise RuntimeError("rollback")
     with pytest.raises(IntegrityError):
         async with db.uow() as unit, transaction():
-            await repo_type(unit).create(ProbeEntity(code="a"))
+            await repo_type(unit).create(RepoProbe(code="a"))
     async with db.uow() as unit:
         assert [row.code for row in await repo_type(unit).get_all()] == ["a"]
 
@@ -356,8 +339,8 @@ async def test_native_upsert_and_explicit_update_expressions(runtime):
         pytest.skip("This path does not implement native upsert")
     async with runtime.db.uow() as unit, transaction():
         repo = runtime.repo_type(unit)
-        first = await repo.create(ProbeEntity(code="a", quantity=1))
-        columns = RepositoryProbeTable.__table__.c
+        first = await repo.create(RepoProbe(code="a", quantity=1))
+        columns = RepoProbe.__table__.c
         options = {
             "update_columns": [columns.quantity],
             "changes": {
@@ -368,7 +351,7 @@ async def test_native_upsert_and_explicit_update_expressions(runtime):
         if runtime.backend in ("postgresql", "sqlite"):
             options["conflict_columns"] = [columns.code]
         await repo.upsert(
-            ProbeEntity(id=first.id + 1000, code="a", quantity=9), **options
+            RepoProbe(id=first.id + 1000, code="a", quantity=9), **options
         )
         if runtime.backend == "mysql":
             await unit.refresh(first)
@@ -377,8 +360,8 @@ async def test_native_upsert_and_explicit_update_expressions(runtime):
         assert updated.quantity == 9 and updated.version_num == 2
         await repo.bulk_upsert(
             [
-                ProbeEntity(code="a", quantity=11),
-                ProbeEntity(code="b", quantity=12),
+                RepoProbe(code="a", quantity=11),
+                RepoProbe(code="b", quantity=12),
             ],
             insert_columns={
                 "code": columns.code,
@@ -403,16 +386,16 @@ async def test_updates_and_deletes_issue_only_the_write_statement(runtime):
     counts = runtime.backend in ("mysql", "mysql-orm", "mariadb")
     async with runtime.db.uow() as unit, transaction():
         repo = runtime.repo_type(unit)
-        record = await repo.create(ProbeEntity(code="a"))
+        record = await repo.create(RepoProbe(code="a"))
         id = record.id
         for operation in (
             lambda: repo.update_by_id(id, {"quantity": 4}),
             lambda: repo.update_by_ids([id], {"quantity": 5}),
-            lambda: repo.update_row_by_id(id, ProbeEntity.patch(quantity=6)),
+            lambda: repo.update_row_by_id(id, RepoProbe.patch(quantity=6)),
             lambda: update_probe_batch(
                 repo,
-                [ProbeEntity.patch(id=id, quantity=7)],
-                columns=[RepositoryProbeTable.__table__.c.quantity],
+                [RepoProbe.patch(id=id, quantity=7)],
+                columns=[RepoProbe.__table__.c.quantity],
             ),
         ):
             statements.clear()
@@ -456,19 +439,15 @@ async def test_base_and_timestamp_shapes_do_not_require_id(tmp_path):
     now = datetime(2025, 1, 1, tzinfo=UTC)
     try:
         async with db.engine.begin() as conn:
-            await conn.run_sync(CodeTable.__table__.create)
-            await conn.run_sync(DatedTable.__table__.create)
+            await conn.run_sync(Code.__table__.create)
+            await conn.run_sync(Dated.__table__.create)
         async with db.uow() as unit, transaction():
-            basic = CodeRepository(unit)
-            dated = DatedRepository(unit)
-            assert (
-                await basic.create(CodeEntity(code="plain"))
-            ).code == "plain"
+            basic = CodeRepo(unit)
+            dated = DatedRepo(unit)
+            assert (await basic.create(Code(code="plain"))).code == "plain"
             await dated.bulk_create(
                 [
-                    DatedEntity(
-                        code=str(i), created_at=now + timedelta(days=i)
-                    )
+                    Dated(code=str(i), created_at=now + timedelta(days=i))
                     for i in range(3)
                 ]
             )
@@ -497,25 +476,25 @@ async def test_base_and_timestamp_shapes_do_not_require_id(tmp_path):
 )
 async def test_native_insert_and_bulk_update_sql(repo_type, dialect, syntax):
     result = SimpleNamespace(
-        scalar_one=lambda: ProbeEntity(code="a"),
+        scalar_one=lambda: RepoProbe(code="a"),
         scalars=lambda: SimpleNamespace(all=lambda: []),
     )
     session = SimpleNamespace(execute=AsyncMock(return_value=result))
     repo = repo_type(SimpleNamespace(execute=session.execute))
-    await repo.create(ProbeEntity(code="a"))
+    await repo.create(RepoProbe(code="a"))
     stmt = session.execute.call_args.args[0]
     assert syntax in str(stmt.compile(dialect=dialect))
-    await repo.bulk_create([ProbeEntity(code="a"), ProbeEntity(code="b")])
+    await repo.bulk_create([RepoProbe(code="a"), RepoProbe(code="b")])
     stmt = session.execute.call_args.args[0]
     assert syntax in str(stmt.compile(dialect=dialect))
     if repo_type is not MariaDBProbe:
         await update_probe_batch(
             repo,
             [
-                ProbeEntity.patch(id=1, quantity=3),
-                ProbeEntity.patch(id=2, quantity=4),
+                RepoProbe.patch(id=1, quantity=3),
+                RepoProbe.patch(id=2, quantity=4),
             ],
-            columns=[RepositoryProbeTable.__table__.c.quantity],
+            columns=[RepoProbe.__table__.c.quantity],
         )
         stmt = session.execute.call_args.args[0]
         assert "UPDATE" in str(stmt.compile(dialect=dialect))
@@ -536,7 +515,7 @@ async def test_native_insert_and_bulk_update_sql(repo_type, dialect, syntax):
 async def test_delete_uses_native_results_without_readback(
     repo_type, dialect, syntax
 ):
-    row = ProbeEntity(id=1, code="deleted", quantity=5)
+    row = RepoProbe(id=1, code="deleted", quantity=5)
     result = SimpleNamespace(
         rowcount=1,
         scalar_one_or_none=lambda: row,
@@ -567,8 +546,8 @@ async def test_delete_returns_stored_values_and_caller_can_roll_back(runtime):
     counts = runtime.backend in ("mysql", "mysql-orm")
     async with runtime.db.uow() as unit:
         repo = runtime.repo_type(unit)
-        first = await repo.create(ProbeEntity(code="first", quantity=1))
-        second = await repo.create(ProbeEntity(code="second", quantity=2))
+        first = await repo.create(RepoProbe(code="first", quantity=1))
+        second = await repo.create(RepoProbe(code="second", quantity=2))
         first_id, second_id = first.id, second.id
         await unit.commit()
         first.quantity = 999  # Pending ORM state must not replace DB output.
@@ -625,8 +604,8 @@ async def test_delete_returns_stored_values_and_caller_can_roll_back(runtime):
             PGProbe,
             postgresql.dialect(),
             {
-                "conflict_columns": [RepositoryProbeTable.__table__.c.code],
-                "update_columns": [RepositoryProbeTable.__table__.c.quantity],
+                "conflict_columns": [RepoProbe.__table__.c.code],
+                "update_columns": [RepoProbe.__table__.c.quantity],
             },
             "ON CONFLICT",
         ),
@@ -634,21 +613,21 @@ async def test_delete_returns_stored_values_and_caller_can_roll_back(runtime):
             SQLiteProbe,
             sqlite.dialect(),
             {
-                "conflict_columns": [RepositoryProbeTable.__table__.c.code],
-                "update_columns": [RepositoryProbeTable.__table__.c.quantity],
+                "conflict_columns": [RepoProbe.__table__.c.code],
+                "update_columns": [RepoProbe.__table__.c.quantity],
             },
             "ON CONFLICT",
         ),
         (
             MySQLProbe,
             mysql.dialect(),
-            {"update_columns": [RepositoryProbeTable.__table__.c.quantity]},
+            {"update_columns": [RepoProbe.__table__.c.quantity]},
             "ON DUPLICATE KEY UPDATE",
         ),
         (
             MariaDBProbe,
             mysql.dialect(),
-            {"update_columns": [RepositoryProbeTable.__table__.c.quantity]},
+            {"update_columns": [RepoProbe.__table__.c.quantity]},
             "ON DUPLICATE KEY UPDATE",
         ),
     ],
@@ -659,15 +638,15 @@ async def test_native_bulk_upsert_sql(
     result = SimpleNamespace(
         rowcount=2,
         scalars=lambda: SimpleNamespace(all=lambda: []),
-        scalar_one=lambda: ProbeEntity(code="a", quantity=1),
+        scalar_one=lambda: RepoProbe(code="a", quantity=1),
     )
     session = SimpleNamespace(execute=AsyncMock(return_value=result))
     repo = repo_type(SimpleNamespace(execute=session.execute))
     data = [
-        ProbeEntity(code="a", quantity=1),
-        ProbeEntity(code="b", quantity=2),
+        RepoProbe(code="a", quantity=1),
+        RepoProbe(code="b", quantity=2),
     ]
-    columns = RepositoryProbeTable.__table__.c
+    columns = RepoProbe.__table__.c
     insert_columns = {"code": columns.code, "quantity": columns.quantity}
     stmt = repo._bulk_upsert_stmt(
         [item.to_row() for item in data],
@@ -694,22 +673,22 @@ async def test_native_bulk_upsert_sql(
 
 
 async def test_overriding_bulk_update_builder_changes_public_write(runtime):
-    class FilteredRepository(runtime.repo_type):
+    class FilteredRepo(runtime.repo_type):
         def _bulk_update_stmt(self, data, **options):
             stmt = super()._bulk_update_stmt(data, **options)
-            return stmt.where(RepositoryProbeTable.quantity < 5)
+            return stmt.where(RepoProbe.quantity < 5)
 
     async with runtime.db.uow() as unit, transaction():
-        repo = FilteredRepository(unit)
-        first = await repo.create(ProbeEntity(code="a", quantity=1))
-        second = await repo.create(ProbeEntity(code="b", quantity=10))
+        repo = FilteredRepo(unit)
+        first = await repo.create(RepoProbe(code="a", quantity=1))
+        second = await repo.create(RepoProbe(code="b", quantity=10))
         await update_probe_batch(
             repo,
             [
-                ProbeEntity.patch(id=first.id, quantity=20),
-                ProbeEntity.patch(id=second.id, quantity=30),
+                RepoProbe.patch(id=first.id, quantity=20),
+                RepoProbe.patch(id=second.id, quantity=30),
             ],
-            columns=[RepositoryProbeTable.__table__.c.quantity],
+            columns=[RepoProbe.__table__.c.quantity],
         )
         if runtime.backend in ("mysql", "mysql-orm", "mariadb"):
             await unit.refresh(first)
@@ -735,7 +714,7 @@ def test_bulk_update_builder_leaves_result_and_session_policy_to_caller(
     repo_type, dialect
 ):
     repo = repo_type(None)
-    columns = RepositoryProbeTable.__table__.c
+    columns = RepoProbe.__table__.c
     if repo_type is PGProbe:
         stmt = repo._bulk_update_stmt(
             [{"id": 1, "quantity": 7}],
@@ -744,7 +723,7 @@ def test_bulk_update_builder_leaves_result_and_session_policy_to_caller(
         )
     else:
         stmt = repo._bulk_update_stmt(
-            [ProbeEntity.patch(id=1, quantity=7)],
+            [RepoProbe.patch(id=1, quantity=7)],
             update_columns={"quantity": columns.quantity},
         )
     assert not stmt.get_execution_options()
@@ -764,9 +743,9 @@ async def test_grid_update_preserves_nulls_and_does_not_touch_unmatched_rows(
 ):
     async with runtime.db.uow() as unit, transaction():
         repo = runtime.repo_type(unit)
-        data = [ProbeEntity(code=code, quantity=1) for code in ("a", "b", "c")]
+        data = [RepoProbe(code=code, quantity=1) for code in ("a", "b", "c")]
         if runtime.backend in ("mysql", "mysql-orm"):
-            columns = RepositoryProbeTable.__table__.c
+            columns = RepoProbe.__table__.c
             assert (
                 await repo.bulk_insert(
                     data,
@@ -782,20 +761,20 @@ async def test_grid_update_preserves_nulls_and_does_not_touch_unmatched_rows(
             created = await repo.bulk_create(data)
         by_code = {row.code: row for row in created}
         first, second, untouched = (by_code[code] for code in ("a", "b", "c"))
-        columns = RepositoryProbeTable.__table__.c
+        columns = RepoProbe.__table__.c
         result = await update_probe_batch(
             repo,
             [
-                ProbeEntity.patch(
+                RepoProbe.patch(
                     id=first.id, quantity=3, note=None, attributes=None
                 ),
-                ProbeEntity.patch(
+                RepoProbe.patch(
                     id=second.id,
                     quantity=4,
                     note="second",
                     attributes={"text": "متن" * 5000},
                 ),
-                ProbeEntity.patch(
+                RepoProbe.patch(
                     id=max(first.id, second.id, untouched.id) + 100,
                     quantity=99,
                     note="missing",
@@ -824,10 +803,10 @@ async def test_large_json_create_and_returning_preserve_complete_values(
     payload = {"text": "متن" * 5000}
     async with runtime.db.uow() as unit, transaction():
         repo = runtime.repo_type(unit)
-        single = await repo.create(ProbeEntity(code="one", attributes=payload))
-        data = [ProbeEntity(code="two", attributes=payload)]
+        single = await repo.create(RepoProbe(code="one", attributes=payload))
+        data = [RepoProbe(code="two", attributes=payload)]
         if runtime.backend in ("mysql", "mysql-orm"):
-            columns = RepositoryProbeTable.__table__.c
+            columns = RepoProbe.__table__.c
             assert (
                 await repo.bulk_insert(
                     data,
@@ -855,13 +834,13 @@ async def test_large_json_create_and_returning_preserve_complete_values(
 async def test_mysql_bulk_insert_returns_driver_count_without_refresh():
     execute = AsyncMock(return_value=SimpleNamespace(rowcount=7))
     repo = MySQLProbe(SimpleNamespace(execute=execute))
-    columns = RepositoryProbeTable.__table__.c
+    columns = RepoProbe.__table__.c
     assert (
         await repo.bulk_insert([], insert_columns={"code": columns.code}) == 0
     )
     execute.assert_not_awaited()
     count = await repo.bulk_insert(
-        [ProbeEntity(code="a"), ProbeEntity(code="b")],
+        [RepoProbe(code="a"), RepoProbe(code="b")],
         insert_columns={"code": columns.code},
     )
     assert count == 7
@@ -874,13 +853,13 @@ async def test_mysql_bulk_insert_returns_driver_count_without_refresh():
 async def test_replacing_bulk_update_builder_preserves_public_write_policy(
     runtime,
 ):
-    class CustomRepository(runtime.repo_type):
+    class CustomRepo(runtime.repo_type):
         def _bulk_update_stmt(self, data, **options):
-            return update(RepositoryProbeTable).values(quantity=42)
+            return update(RepoProbe).values(quantity=42)
 
     async with runtime.db.uow() as unit, transaction():
-        repo = CustomRepository(unit)
-        row = await repo.create(ProbeEntity(code="custom", quantity=1))
+        repo = CustomRepo(unit)
+        row = await repo.create(RepoProbe(code="custom", quantity=1))
         statements = []
 
         def capture(conn, cursor, statement, parameters, context, many):
@@ -892,8 +871,8 @@ async def test_replacing_bulk_update_builder_preserves_public_write_policy(
         try:
             result = await update_probe_batch(
                 repo,
-                [ProbeEntity.patch(id=row.id, quantity=2)],
-                columns=[RepositoryProbeTable.__table__.c.quantity],
+                [RepoProbe.patch(id=row.id, quantity=2)],
+                columns=[RepoProbe.__table__.c.quantity],
             )
             if runtime.backend in ("mysql", "mysql-orm", "mariadb"):
                 assert result == 1
@@ -914,18 +893,18 @@ async def test_postgresql_values_grid_supports_custom_join_without_id(runtime):
         pytest.skip("PostgreSQL VALUES relation")
     async with runtime.db.uow() as unit, transaction():
         repo = runtime.repo_type(unit)
-        await repo.create(ProbeEntity(code="a", quantity=1))
+        await repo.create(RepoProbe(code="a", quantity=1))
         grid = repo._values_grid(
             [{"code": "a", "attributes": {"ok": True}}],
             columns=[
-                RepositoryProbeTable.__table__.c.code,
-                RepositoryProbeTable.__table__.c.attributes,
+                RepoProbe.__table__.c.code,
+                RepoProbe.__table__.c.attributes,
             ],
         )
         stmt = select(grid.c.attributes).join_from(
-            RepositoryProbeTable,
+            RepoProbe,
             grid,
-            RepositoryProbeTable.code == grid.c.code,
+            RepoProbe.code == grid.c.code,
         )
         result = await unit.session.execute(stmt)
         assert result.scalar_one() == {"ok": True}
@@ -959,9 +938,9 @@ async def test_reads_preserve_pending_orm_changes(
     )
     try:
         async with db.engine.begin() as connection:
-            await connection.run_sync(RepositoryProbeTable.__table__.create)
+            await connection.run_sync(RepoProbe.__table__.create)
         async with db.uow() as unit:
-            row = RepositoryProbeTable(code="pending", quantity=1)
+            row = RepoProbe(code="pending", quantity=1)
             unit.session.add(row)
             await unit.commit()
             repo = repo_type(unit)
@@ -994,9 +973,7 @@ async def test_reads_preserve_pending_orm_changes(
             assert statements[0].lstrip().upper().startswith("SELECT")
             await unit.commit()
         async with db.session_factory() as observer:
-            stored = (
-                await observer.scalars(select(RepositoryProbeTable))
-            ).one()
+            stored = (await observer.scalars(select(RepoProbe))).one()
             assert stored.quantity == 9
     finally:
         await db.dispose()
@@ -1005,15 +982,15 @@ async def test_reads_preserve_pending_orm_changes(
 async def test_upsert_batch_preserves_explicit_nullable_values(runtime):
     if runtime.backend in ("mysql-orm", "oracle", "mssql"):
         pytest.skip("This path does not implement native upsert")
-    columns = RepositoryProbeTable.__table__.c
+    columns = RepoProbe.__table__.c
     options = {"update_columns": [columns.quantity, columns.note]}
     if runtime.backend in ("postgresql", "sqlite"):
         options["conflict_columns"] = [columns.code]
     async with runtime.db.uow() as unit, transaction():
         repo = runtime.repo_type(unit)
         data = [
-            ProbeEntity(code="a", note="old a"),
-            ProbeEntity(code="b", note="old b"),
+            RepoProbe(code="a", note="old a"),
+            RepoProbe(code="b", note="old b"),
         ]
         if runtime.backend == "mysql":
             assert (
@@ -1030,8 +1007,8 @@ async def test_upsert_batch_preserves_explicit_nullable_values(runtime):
             await repo.bulk_create(data)
         await repo.bulk_upsert(
             [
-                ProbeEntity(code="a", quantity=1, note=None),
-                ProbeEntity(code="b", quantity=2, note="new b"),
+                RepoProbe(code="a", quantity=1, note=None),
+                RepoProbe(code="b", quantity=2, note="new b"),
             ],
             insert_columns={
                 "code": columns.code,
@@ -1049,12 +1026,12 @@ async def test_upsert_batch_preserves_explicit_nullable_values(runtime):
         ]
         for rows in (
             [
-                ProbeEntity(code="a", quantity=3),
-                ProbeEntity(code="b", quantity=4, note="must not disappear"),
+                RepoProbe(code="a", quantity=3),
+                RepoProbe(code="b", quantity=4, note="must not disappear"),
             ],
             [
-                ProbeEntity(code="a", quantity=3, note="must not disappear"),
-                ProbeEntity(code="b", quantity=4),
+                RepoProbe(code="a", quantity=3, note="must not disappear"),
+                RepoProbe(code="b", quantity=4),
             ],
         ):
             with pytest.raises(KeyError, match="note"):
@@ -1077,19 +1054,19 @@ async def test_opt_in_conflict_translation_and_rollback(runtime):
     async with runtime.db.uow() as unit:
         repo = runtime.repo_type(unit)
         async with unit.transaction():
-            await repo.create(ProbeEntity(code="conflict-existing"))
+            await repo.create(RepoProbe(code="conflict-existing"))
 
-        @handle_conflicts(entity=ProbeEntity)
+        @handle_conflicts(entity=RepoProbe)
         @transactional
         async def create_duplicate():
-            await repo.create(ProbeEntity(code="conflict-existing"))
+            await repo.create(RepoProbe(code="conflict-existing"))
 
         with pytest.raises(ConflictException) as caught:
             await create_duplicate()
         assert isinstance(caught.value.__cause__, IntegrityError)
         assert caught.value.message_code == "conflict"
-        assert caught.value.message.startswith("ProbeEntity already exists")
+        assert caught.value.message.startswith("RepoProbe already exists")
         assert not unit.in_transaction
         async with unit.transaction():
-            await repo.create(ProbeEntity(code="conflict-recovered"))
+            await repo.create(RepoProbe(code="conflict-recovered"))
         assert len(await repo.get_all()) == 2

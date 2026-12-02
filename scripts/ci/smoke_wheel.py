@@ -26,21 +26,7 @@ def main() -> None:
     )
     assert DeleteResult(affected=0, value=None).value is None
     assert find_spec("mcp") is None
-    assert find_spec("pydantic_ai") is None
-    for module, extra in (
-        ("papilio.function_tools.mcp", "papilio[mcp]"),
-        (
-            "papilio.function_tools.pydantic_ai",
-            "papilio[function-tools-pydantic-ai]",
-        ),
-    ):
-        try:
-            __import__(module)
-        except ImportError as error:
-            assert extra in str(error), str(error)
-        else:
-            raise AssertionError(f"Optional adapter imported without {extra}")
-
+    assert find_spec("papilio.function_tools") is None
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(
             [str(Path(sys.executable).with_name("papilio")), "--help"],
@@ -63,13 +49,11 @@ def main() -> None:
                 "module",
                 "health",
                 "--plain",
-                "--function-tools",
             ],
             cwd=directory,
             check=True,
         )
         target = Path(directory) / "sample/modules/health"
-        assert (target / "function_tools/operations.py").is_file()
         for relative, before, after in (
             (
                 "domain/dtos.py",
@@ -97,66 +81,19 @@ def main() -> None:
                 "-c",
                 """
 import asyncio
-from collections.abc import Mapping
-from typing import Any
-from dishka import FromDishka
-from papilio.core.bootstrap import Bootstrapper
-from papilio.function_tools.execution import FunctionToolExecutor
-from papilio.function_tools.registry import FunctionTools, ToolEffect
 from sample.main import app
-from sample.modules.health.app.results import HealthOut
 from sample.modules.health.domain.dtos import HealthInput
 from sample.modules.health.interfaces import IHealthService
 
 assert app.title == "Sample"
 assert app.openapi()["info"]["title"] == "Sample"
-tools = FunctionTools()
-
-async def authorize(context: Any, arguments: Mapping[str, Any]) -> bool:
-    return context == "permitted"
-
-@tools.tool(
-    key="health.echo", name="echo", title="Echo health input",
-    description="Execute the generated application service.",
-    effect=ToolEffect.READ, authorize=authorize,
-)
-async def echo(
-    data: HealthInput, service: FromDishka[IHealthService]
-) -> HealthOut:
-    result = await service.run(data)
-    return result
-
 async def run():
     async with app.router.lifespan_context(app):
-        discovered = Bootstrapper(["sample.modules"]).boot_function_tools()
-        assert [tool.name for item in discovered for tool in item.tools] == [
-            "health_run"
-        ]
-        executor = FunctionToolExecutor(
-            [*discovered, tools], app.state.dishka_container
-        )
-        try:
-            await executor.invoke(
-                "health_run", {"data": {"message": "input"}},
-                context="permitted",
-            )
-        except NotImplementedError:
-            pass
-        else:
-            raise AssertionError("Generated policy did not fail closed")
-        result = await executor.invoke(
-            "echo", {"data": {"message": "native service result"}},
-            context="permitted",
-        )
-        assert result.message == "native service result"
-        try:
-            await executor.invoke(
-                "echo", {"data": {"message": "denied"}}, context="denied"
-            )
-        except PermissionError:
-            pass
-        else:
-            raise AssertionError("Unauthorized tool executed")
+        async with app.state.dishka_container() as scope:
+            service = await scope.get(IHealthService)
+            data = HealthInput(message="native service result")
+            result = await service.run(data)
+            assert result.message == "native service result"
 
 asyncio.run(run())
 """,
@@ -165,7 +102,7 @@ asyncio.run(run())
             check=True,
         )
     print(
-        "Installed base wheel, CLI, templates, Function Tools, "
+        "Installed base wheel, CLI, templates, "
         "optional boundaries, result dataclasses and app passed"
     )
 

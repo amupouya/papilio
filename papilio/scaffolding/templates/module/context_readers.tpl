@@ -1,4 +1,4 @@
-from papilio.infra.db.repositories.backends.postgresql import (
+from papilio.infra.db.repos.postgresql import (
     PGReader,
 )
 from <<PKG>>.<<M>>.domain.context import <<P>>Context

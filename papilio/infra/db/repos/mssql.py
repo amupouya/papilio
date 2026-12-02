@@ -1,56 +1,46 @@
-"""Explicit oracle repository; declare table on your subclass."""
+"""Explicit mssql repository; declare table on your subclass."""
 
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
-from sqlalchemy import (
-    delete,
-    insert,
-    literal,
-    select,
-    tuple_,
-    union_all,
-    update,
-)
+from sqlalchemy import column, delete, insert, literal, update, values
 from sqlalchemy.sql.dml import Update
 from sqlalchemy.sql.elements import ColumnClause
-from sqlalchemy.sql.selectable import Subquery
+from sqlalchemy.sql.selectable import Values
 from sqlmodel import col
 
-from papilio.infra.db.repositories.base import (
-    IdentifiedRepository,
-    PersistenceRepository,
+from papilio.infra.db.models import (
+    IdModel,
+    Model,
+    Record,
+    TimedModel,
+)
+from papilio.infra.db.repos.base import (
+    IdRepo,
     Reader,
-    Repository,
-    TimestampRepository,
+    RecordRepo,
+    Repo,
+    TimedRepo,
 )
-from papilio.infra.db.repositories.contracts.oracle import (
-    OracleIdentifiedRepositoryContract,
-    OraclePersistenceRepositoryContract,
-    OracleReaderContract,
-    OracleRepositoryContract,
-    OracleTimestampRepositoryContract,
+from papilio.infra.db.repos.contracts.mssql import (
+    MSSQLIdRepoContract,
+    MSSQLReaderContract,
+    MSSQLRecordRepoContract,
+    MSSQLRepoContract,
+    MSSQLTimedRepoContract,
 )
-from papilio.infra.db.schema.entity import (
-    BaseEntity,
-    IdentifiedEntity,
-    PersistenceEntity,
-    TimestampEntity,
-)
-from papilio.infra.db.uow import OracleUnitOfWork
+from papilio.infra.db.uow import MSSQLUnitOfWork
 
 
-class OracleReader(Reader[OracleUnitOfWork], OracleReaderContract):
-    """Table-independent base for Oracle joins, aggregates and reports."""
+class MSSQLReader(Reader[MSSQLUnitOfWork], MSSQLReaderContract):
+    """Table-independent base for MSSQL joins, aggregates and reports."""
 
-    def __init__(self, uow: OracleUnitOfWork) -> None:
+    def __init__(self, uow: MSSQLUnitOfWork) -> None:
         super().__init__(uow)
 
 
-class OracleRepository[T: BaseEntity](
-    Repository[T, OracleUnitOfWork], OracleRepositoryContract[T]
-):
-    def __init__(self, uow: OracleUnitOfWork):
+class MSSQLRepo[T: Model](Repo[T, MSSQLUnitOfWork], MSSQLRepoContract[T]):
+    def __init__(self, uow: MSSQLUnitOfWork):
         super().__init__(uow)
 
     def _values_grid(
@@ -59,22 +49,23 @@ class OracleRepository[T: BaseEntity](
         *,
         columns: Mapping[str, ColumnClause[Any]],
         name: str = "incoming",
-    ) -> Subquery:
+    ) -> Values:
         """Build a typed input relation using explicit input names/columns."""
-        return union_all(
-            *(
-                select(
-                    *(
-                        literal(row[key], field.type).label(key)
-                        for key, field in columns.items()
-                    )
+        grid = values(
+            *(column(key, field.type) for key, field in columns.items())
+        ).data(
+            [
+                tuple(
+                    literal(row[key], field.type)
+                    for key, field in columns.items()
                 )
                 for row in rows
-            )
-        ).subquery(name)
+            ]
+        )
+        return grid.alias(name)
 
     async def create(self, data: T) -> T:
-        stmt = insert(self.table).values(data.to_row()).returning(self.table)
+        stmt = insert(self.model).values(data.to_row()).returning(self.model)
         result = await self.uow.execute(stmt)
         return result.scalar_one()
 
@@ -82,24 +73,24 @@ class OracleRepository[T: BaseEntity](
         if not data:
             return []
         stmt = (
-            insert(self.table)
-            .returning(self.table)
+            insert(self.model)
+            .returning(self.model)
             .execution_options(render_nulls=True)
         )
         result = await self.uow.execute(stmt, [item.to_row() for item in data])
         return result.scalars().all()
 
 
-class OracleIdentifiedRepository[T: IdentifiedEntity](
-    OracleRepository[T],
-    IdentifiedRepository[T, OracleUnitOfWork],
-    OracleIdentifiedRepositoryContract[T],
+class MSSQLIdRepo[T: IdModel](
+    MSSQLRepo[T],
+    IdRepo[T, MSSQLUnitOfWork],
+    MSSQLIdRepoContract[T],
 ):
     async def remove_by_id(self, id: int) -> T | None:
         stmt = (
-            delete(self.table)
-            .where(col(self.table.id) == id)
-            .returning(self.table)
+            delete(self.model)
+            .where(col(self.model.id) == id)
+            .returning(self.model)
             .execution_options(synchronize_session="fetch")
         )
         result = await self.uow.execute(stmt)
@@ -107,9 +98,9 @@ class OracleIdentifiedRepository[T: IdentifiedEntity](
 
     async def remove_by_ids(self, ids: Sequence[int]) -> Sequence[T]:
         stmt = (
-            delete(self.table)
-            .where(col(self.table.id).in_(ids))
-            .returning(self.table)
+            delete(self.model)
+            .where(col(self.model.id).in_(ids))
+            .returning(self.model)
             .execution_options(synchronize_session="fetch")
         )
         result = await self.uow.execute(stmt)
@@ -119,10 +110,10 @@ class OracleIdentifiedRepository[T: IdentifiedEntity](
         self, id: int, changes: Mapping[str, Any]
     ) -> T | None:
         stmt = (
-            update(self.table)
-            .where(col(self.table.id) == id)
+            update(self.model)
+            .where(col(self.model.id) == id)
             .values(**changes)
-            .returning(self.table)
+            .returning(self.model)
             .execution_options(
                 populate_existing=True, synchronize_session=False
             )
@@ -134,10 +125,10 @@ class OracleIdentifiedRepository[T: IdentifiedEntity](
         self, ids: Sequence[int], changes: Mapping[str, Any]
     ) -> Sequence[T]:
         stmt = (
-            update(self.table)
-            .where(col(self.table.id).in_(ids))
+            update(self.model)
+            .where(col(self.model.id).in_(ids))
             .values(**changes)
-            .returning(self.table)
+            .returning(self.model)
             .execution_options(
                 populate_existing=True, synchronize_session=False
             )
@@ -158,20 +149,13 @@ class OracleIdentifiedRepository[T: IdentifiedEntity](
         grid = self._values_grid(
             [item.to_row() for item in data],
             columns={
-                "id": cast(ColumnClause[Any], col(self.table.id)),
+                "id": cast(ColumnClause[Any], col(self.model.id)),
                 **update_columns,
             },
         )
-        incoming = (
-            select(*(grid.c[key] for key in update_columns))
-            .where(grid.c.id == col(self.table.id))
-            .correlate(self.table)
-        )
-        stmt = update(self.table).where(
-            col(self.table.id).in_([item.id for item in data])
-        )
+        stmt = update(self.model).where(col(self.model.id) == grid.c.id)
         stmt = stmt.values(
-            {tuple_(*update_columns.values()): incoming.scalar_subquery()}
+            {field: grid.c[key] for key, field in update_columns.items()}
         )
         return stmt
 
@@ -183,25 +167,25 @@ class OracleIdentifiedRepository[T: IdentifiedEntity](
     ) -> Sequence[T]:
         """Update a nonempty batch with unique IDs and explicit columns."""
         stmt = self._bulk_update_stmt(data, update_columns=update_columns)
-        stmt = stmt.returning(self.table).execution_options(
+        stmt = stmt.returning(self.model).execution_options(
             populate_existing=True, synchronize_session=False
         )
         result = await self.uow.execute(stmt)
         return result.scalars().all()
 
 
-class OracleTimestampRepository[T: TimestampEntity](
-    OracleRepository[T],
-    TimestampRepository[T, OracleUnitOfWork],
-    OracleTimestampRepositoryContract[T],
+class MSSQLTimedRepo[T: TimedModel](
+    MSSQLRepo[T],
+    TimedRepo[T, MSSQLUnitOfWork],
+    MSSQLTimedRepoContract[T],
 ):
     pass
 
 
-class OraclePersistenceRepository[T: PersistenceEntity](
-    OracleIdentifiedRepository[T],
-    OracleTimestampRepository[T],
-    PersistenceRepository[T, OracleUnitOfWork],
-    OraclePersistenceRepositoryContract[T],
+class MSSQLRecordRepo[T: Record](
+    MSSQLIdRepo[T],
+    MSSQLTimedRepo[T],
+    RecordRepo[T, MSSQLUnitOfWork],
+    MSSQLRecordRepoContract[T],
 ):
     pass

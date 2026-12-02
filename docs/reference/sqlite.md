@@ -6,7 +6,7 @@ Single-underscore methods are protected extension tools. For inherited methods, 
 
 Shared implementations: [repository base](repository-base.md). Abstract obligations: [backend contracts](contracts.md).
 
-## `papilio.infra.db.repositories.backends.sqlite`
+## `papilio.infra.db.repos.sqlite`
 
 ### `SQLiteReader`
 
@@ -17,10 +17,10 @@ class SQLiteReader(Reader[SQLiteUnitOfWork], SQLiteReaderContract):
         ...
 ```
 
-### `SQLiteRepository`
+### `SQLiteRepo`
 
 ```python
-class SQLiteRepository[T: BaseEntity](Repository[T, SQLiteUnitOfWork], SQLiteRepositoryContract[T]):
+class SQLiteRepo[T: Model](Repo[T, SQLiteUnitOfWork], SQLiteRepoContract[T]):
 
     def __init__(self, uow: SQLiteUnitOfWork):
         ...
@@ -47,10 +47,10 @@ class SQLiteRepository[T: BaseEntity](Repository[T, SQLiteUnitOfWork], SQLiteRep
         ...
 ```
 
-### `SQLiteIdentifiedRepository`
+### `SQLiteIdRepo`
 
 ```python
-class SQLiteIdentifiedRepository[T: IdentifiedEntity](SQLiteRepository[T], IdentifiedRepository[T, SQLiteUnitOfWork], SQLiteIdentifiedRepositoryContract[T]):
+class SQLiteIdRepo[T: IdModel](SQLiteRepo[T], IdRepo[T, SQLiteUnitOfWork], SQLiteIdRepoContract[T]):
 
     async def remove_by_id(self, id: int) -> T | None:
         ...
@@ -74,16 +74,16 @@ class SQLiteIdentifiedRepository[T: IdentifiedEntity](SQLiteRepository[T], Ident
         ...
 ```
 
-### `SQLiteTimestampRepository`
+### `SQLiteTimedRepo`
 
 ```python
-class SQLiteTimestampRepository[T: TimestampEntity](SQLiteRepository[T], TimestampRepository[T, SQLiteUnitOfWork], SQLiteTimestampRepositoryContract[T]):
+class SQLiteTimedRepo[T: TimedModel](SQLiteRepo[T], TimedRepo[T, SQLiteUnitOfWork], SQLiteTimedRepoContract[T]):
     ...
 ```
 
-### `SQLitePersistenceRepository`
+### `SQLiteRecordRepo`
 
 ```python
-class SQLitePersistenceRepository[T: PersistenceEntity](SQLiteIdentifiedRepository[T], SQLiteTimestampRepository[T], PersistenceRepository[T, SQLiteUnitOfWork], SQLitePersistenceRepositoryContract[T]):
+class SQLiteRecordRepo[T: Record](SQLiteIdRepo[T], SQLiteTimedRepo[T], RecordRepo[T, SQLiteUnitOfWork], SQLiteRecordRepoContract[T]):
     ...
 ```

@@ -1,11 +1,11 @@
 import pytest
 
 from papilio.errors.exceptions import ValidationException
-from papilio.infra.db.schema.entity import IdentifiedEntity
+from papilio.infra.db.models import IdModel
 from papilio.tools.checks import Checks, IDChecks
 
 
-class ThingModel(IdentifiedEntity):
+class ThingModel(IdModel):
     code: str
 
 

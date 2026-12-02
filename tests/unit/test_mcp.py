@@ -37,14 +37,12 @@ from papilio.scaffolding import modules, project
 async def test_standalone_owns_authenticated_native_server_and_resources(
     settings, path
 ):
+    from mcp.server import MCPServer
     from mcp.server.auth.middleware.auth_context import get_access_token
     from mcp.server.auth.provider import AccessToken
     from mcp.server.auth.settings import AuthSettings
     from pydantic import AnyHttpUrl
 
-    from papilio.function_tools.execution import FunctionToolExecutor
-    from papilio.function_tools.mcp import build_server
-    from papilio.function_tools.registry import FunctionTools, ToolEffect
     from papilio.mcp.application import create_app as create_mcp_app
 
     class Verifier:
@@ -59,33 +57,13 @@ async def test_standalone_owns_authenticated_native_server_and_resources(
                 resource=f"http://localhost:8000{path}",
             )
 
-    async def authorize(context, arguments):
-        return context is not None and context.subject == "7"
-
-    tools = FunctionTools()
-
-    @tools.tool(
-        key="double",
-        name="double",
-        title="Double value",
-        description="Double with a real scoped provider",
-        effect=ToolEffect.READ,
-        authorize=authorize,
-    )
-    async def double(
-        data: ToolInput, resource: FromDishka[PerCall]
-    ) -> ToolOutput:
-        return ToolOutput(doubled=data.value * 2, app_id=id(resource.shared))
-
     provider = CallProvider()
     roots = []
 
     def factory(container):
         roots.append(container)
-        return build_server(
-            FunctionToolExecutor([tools], container),
-            current_context=get_access_token,
-            name="Authenticated native tools",
+        server = MCPServer(
+            "Authenticated native tools",
             auth=AuthSettings(
                 issuer_url=AnyHttpUrl("http://localhost:8000/"),
                 resource_server_url=AnyHttpUrl(f"http://localhost:8000{path}"),
@@ -94,6 +72,19 @@ async def test_standalone_owns_authenticated_native_server_and_resources(
             ),
             token_verifier=Verifier(),
         )
+
+        @server.tool()
+        async def double(data: ToolInput) -> ToolOutput:
+            token = get_access_token()
+            if token is None or token.subject != "7":
+                raise PermissionError
+            async with container() as scope:
+                resource = await scope.get(PerCall)
+                return ToolOutput(
+                    doubled=data.value * 2, app_id=id(resource.shared)
+                )
+
+        return server
 
     app = create_mcp_app(
         settings,

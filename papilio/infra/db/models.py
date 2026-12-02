@@ -1,10 +1,12 @@
 """SQLModel entity schemas and persistence defaults."""
 
 from datetime import datetime
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 import orjson
-from sqlalchemy import func, text
+from sqlalchemy import Table, func, text
+from sqlalchemy.ext.asyncio import AsyncAttrs
+from sqlalchemy.orm import declared_attr
 from sqlmodel import SQLModel
 
 from papilio.infra.db.schema.fields import (
@@ -13,10 +15,23 @@ from papilio.infra.db.schema.fields import (
     VersionField,
 )
 from papilio.utils import dates
+from papilio.utils.strings import pluralize, snake_case
 
 
-class BaseEntity(SQLModel):
+class Model(AsyncAttrs, SQLModel):
     """What a row is, and the conversions every entity shares."""
+
+    __table__: ClassVar[Table]
+
+    if TYPE_CHECKING:
+        __tablename__: ClassVar[str]
+    else:
+
+        @declared_attr.directive
+        def __tablename__(cls) -> str:
+            name = snake_case(cls.__name__)
+            prefix, separator, word = name.rpartition("_")
+            return f"tbl_{prefix}{separator}{pluralize(word)}"
 
     def to_dict(self, *, exclude_unset: bool = False) -> dict[str, Any]:
         return self.model_dump(exclude_unset=exclude_unset)
@@ -37,6 +52,9 @@ class BaseEntity(SQLModel):
     def patch(cls, **fields: Any) -> Self:
         """Build an unvalidated partial — a patch carries the fields it sets
         and nothing else, so validation of absent fields would be wrong."""
+        if cls.model_config.get("table"):
+            # SQLModel initializes ORM state on construction of mapped rows.
+            return cls(**fields)
         return cls.model_construct(**fields)
 
     @classmethod
@@ -71,7 +89,7 @@ class BaseEntity(SQLModel):
         return [cls.model_validate(obj) for obj in objs]
 
 
-class IdentifiedEntity(BaseEntity):
+class IdModel(Model):
     id: int = IDField()
 
     def to_row(self, *, exclude_unset: bool = True) -> dict[str, Any]:
@@ -86,7 +104,7 @@ class IdentifiedEntity(BaseEntity):
         return self.model_dump(exclude={"id"}, exclude_unset=True)
 
 
-class TimestampEntity(BaseEntity):
+class TimedModel(Model):
     # nullable on the model, NOT NULL in the table: the database fills both
     # stamps, so a row on its way *in* has neither
     created_at: datetime | None = TimestampField(
@@ -100,7 +118,7 @@ class TimestampEntity(BaseEntity):
     )
 
 
-class VersionEntity(BaseEntity):
+class Versioned(Model):
     """A stored version with application-controlled advancement."""
 
     version_num: int | None = VersionField(
@@ -109,5 +127,5 @@ class VersionEntity(BaseEntity):
     )
 
 
-class PersistenceEntity(IdentifiedEntity, TimestampEntity):
+class Record(IdModel, TimedModel):
     pass

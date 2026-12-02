@@ -21,7 +21,7 @@ from sqlmodel import SQLModel  # noqa: E402
 from papilio.core.bootstrap import get_bootstrapper  # noqa: E402
 from papilio.core.config import get_settings  # noqa: E402
 
-get_bootstrapper().boot_sqlmodels()
+get_bootstrapper().load_models()
 target_metadata = SQLModel.metadata
 
 # Database URL comes from app config (config.yml). If one was already set

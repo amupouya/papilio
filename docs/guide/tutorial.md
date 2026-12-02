@@ -30,20 +30,21 @@ The CLI currently generates PostgreSQL SQL templates. Runtime support for other 
 
 ## 2. Define the stored entity
 
-Replace `shop/modules/products/domain/entities.py` with:
+Replace `shop/modules/products/domain/db.py` with:
 
 ```python
 from papilio.infra.db.schema.fields import CharField, IntField
-from papilio.infra.db.schema.entity import PersistenceEntity
+from papilio.infra.db.models import Record
 
 
-class ProductModel(PersistenceEntity):
+class Product(Record, table=True):
+    __tablename__ = "tbl_products"
     sku: str = CharField(40, unique=True)
     title: str = CharField(200)
     quantity: int = IntField(default=0)
 ```
 
-`PersistenceEntity` supplies the ID and timestamps. It does not include a version counter. The generated `infra/tables.py` maps this entity to a table, and the repository explicitly binds that table through its `table` attribute.
+`Record` supplies the ID and timestamps. It does not include a version counter. The repository binds the class with `model = Product`.
 
 ## 3. Define create and update inputs
 
@@ -71,7 +72,7 @@ The generated service already provides create, update, get-by-ID and remove meth
 
 ## 4. Choose the public output
 
-Replace `shop/modules/products/routers/schemas.py` with:
+Replace `shop/modules/products/app/results.py` with:
 
 ```python
 from papilio.schemas.outputs import BaseOutput

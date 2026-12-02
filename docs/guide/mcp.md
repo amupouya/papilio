@@ -39,7 +39,7 @@ import or mount HTTP routers, documentation or another application.
 
 Use `providers` for infrastructure bindings, `lifespan` for application startup
 and shutdown, and `http_options` for native Streamable HTTP configuration.
-For a configured native server or Function Tools, pass
+For a configured native server, pass
 `server_factory(container) -> MCPServer`. The callback receives this app's root;
 the factory still owns its cleanup. The returned SDK app serves authentication
 metadata and protocol routes directly, without a host mounting prefix.
@@ -58,7 +58,7 @@ provides `get_by_id` can expose this tool in `tools/products.py`:
 from dishka import FromDishka
 
 from papilio.mcp.router import MCPRouter
-from shop.modules.products.domain.entities import ProductModel
+from shop.modules.products.app.results import ProductOut
 from shop.modules.products.interfaces import IProductService
 
 tools = MCPRouter()
@@ -68,9 +68,10 @@ tools = MCPRouter()
 async def get_product(
     product_id: int,
     service: FromDishka[IProductService],
-) -> ProductModel:
+) -> ProductOut:
     """Find a product by its identifier."""
-    return await service.get_by_id(product_id)
+    row = await service.get_by_id(product_id)
+    return ProductOut.from_obj(row)
 ```
 
 The client supplies `product_id`. Dishka supplies `service`, which is omitted

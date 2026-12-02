@@ -9,17 +9,17 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateTable
 
 from papilio.infra.db.dialects.postgresql import ArrayField
-from papilio.infra.db.schema.entity import IdentifiedEntity, VersionEntity
+from papilio.infra.db.models import IdModel, Versioned
 from papilio.infra.db.schema.fields import (
     BoolField,
     CharField,
     JSONField,
     TimestampField,
 )
-from papilio.infra.db.table import BaseTable
 
 
-class DefaultsModel(IdentifiedEntity):
+class Defaults(IdModel, table=True):
+    __tablename__ = "tbl_column_default_probe"
     stamped: datetime | None = TimestampField(
         default=None, server_default=text("now()")
     )
@@ -29,23 +29,17 @@ class DefaultsModel(IdentifiedEntity):
     payload: dict = JSONField(default_factory=dict)
 
 
-class DefaultsTable(DefaultsModel, BaseTable, table=True):
-    __tablename__ = "tbl_column_default_probe"
-
-
 def test_native_server_defaults_distinguish_sql_from_strings():
     ddl = str(
-        CreateTable(DefaultsTable.__table__).compile(
-            dialect=postgresql.dialect()
-        )
+        CreateTable(Defaults.__table__).compile(dialect=postgresql.dialect())
     )
     assert "DEFAULT now()" in ddl
     assert "DEFAULT 'pending'" in ddl
 
 
 def test_explicit_python_defaults_do_not_enter_partial_rows():
-    first = DefaultsModel()
-    second = DefaultsModel()
+    first = Defaults()
+    second = Defaults()
     assert first.stamped is None
     assert first.label is None
     assert first.optional is None
@@ -56,7 +50,7 @@ def test_explicit_python_defaults_do_not_enter_partial_rows():
 
 
 def test_nullable_and_server_default_do_not_make_model_fields_optional():
-    class RequiredModel(IdentifiedEntity):
+    class RequiredModel(IdModel):
         optional_in_sql: str | None = CharField(20, nullable=True)
         supplied_by_sql: str = CharField(20, server_default="pending")
 
@@ -68,7 +62,7 @@ def test_nullable_and_server_default_do_not_make_model_fields_optional():
     }
 
 
-class ArrayDefaultsModel(IdentifiedEntity):
+class ArrayDefaults(IdModel, table=True):
     callable_value: list[int] = ArrayField(
         Integer, default_factory=lambda: [7], server_default=text("ARRAY[9]")
     )
@@ -83,13 +77,9 @@ class ArrayDefaultsModel(IdentifiedEntity):
     )
 
 
-class ArrayDefaultsTable(ArrayDefaultsModel, BaseTable, table=True):
-    pass
-
-
 def test_array_defaults_remain_explicit_and_independent():
-    first = ArrayDefaultsModel()
-    second = ArrayDefaultsModel()
+    first = ArrayDefaults()
+    second = ArrayDefaults()
     assert first.callable_value == [7]
     assert first.constant_value == [5]
     assert first.server_value is None
@@ -99,7 +89,7 @@ def test_array_defaults_remain_explicit_and_independent():
     assert second.constant_value == [5]
     assert "server_value" not in first.to_row()
     ddl = str(
-        CreateTable(ArrayDefaultsTable.__table__).compile(
+        CreateTable(ArrayDefaults.__table__).compile(
             dialect=postgresql.dialect()
         )
     )
@@ -107,18 +97,16 @@ def test_array_defaults_remain_explicit_and_independent():
 
 
 def test_version_entity_does_not_install_an_implicit_update_expression():
-    class VersionedTable(
-        IdentifiedEntity, VersionEntity, BaseTable, table=True
-    ):
+    class VersionedTable(IdModel, Versioned, table=True):
         pass
 
     assert VersionedTable.__table__.c.version_num.onupdate is None
 
 
 def test_array_gin_index_is_declared_with_its_column():
-    index = next(iter(ArrayDefaultsTable.__table__.indexes))
+    index = next(iter(ArrayDefaults.__table__.indexes))
     assert index.name == "ix_array_defaults_server"
-    assert list(index.columns) == [ArrayDefaultsTable.__table__.c.server_value]
+    assert list(index.columns) == [ArrayDefaults.__table__.c.server_value]
     assert index.dialect_options["postgresql"]["using"] == "gin"
 
 
@@ -158,7 +146,7 @@ def test_foreign_keys_computed_fields_and_scalar_helpers_declare_native_sql():
     class State(str, Enum):
         ready = "ready"
 
-    class ToolsTable(IdentifiedEntity, BaseTable, table=True):
+    class ToolsTable(IdModel, table=True):
         parent_id: int | None = ForeignKeyField(
             "tbl_column_default_probe.id",
             nullable=True,

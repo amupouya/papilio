@@ -23,7 +23,7 @@ A field helper, independent of the column name and base model. The caller select
 primary_key/unique. Override id on the ordinary entity to use the ready
 repositories below and ordinary output schemas.
 
-## `papilio.infra.db.repositories.backends.postgresql`
+## `papilio.infra.db.repos.postgresql`
 
 ### `PGReader`
 
@@ -34,10 +34,10 @@ class PGReader(Reader[PGUnitOfWork], PGReaderContract):
         ...
 ```
 
-### `PGRepository`
+### `PGRepo`
 
 ```python
-class PGRepository[T: BaseEntity](Repository[T, PGUnitOfWork], PGRepositoryContract[T]):
+class PGRepo[T: Model](Repo[T, PGUnitOfWork], PGRepoContract[T]):
 
     def __init__(self, uow: PGUnitOfWork):
         ...
@@ -94,10 +94,10 @@ class PGRepository[T: BaseEntity](Repository[T, PGUnitOfWork], PGRepositoryContr
         ...
 ```
 
-### `PGIdentifiedRepository`
+### `PGIdRepo`
 
 ```python
-class PGIdentifiedRepository[T: IdentifiedEntity](PGRepository[T], IdentifiedRepository[T, PGUnitOfWork], PGIdentifiedRepositoryContract[T]):
+class PGIdRepo[T: IdModel](PGRepo[T], IdRepo[T, PGUnitOfWork], PGIdRepoContract[T]):
 
     async def get_by_id(self, id: int) -> T | None:
         ...
@@ -124,16 +124,16 @@ class PGIdentifiedRepository[T: IdentifiedEntity](PGRepository[T], IdentifiedRep
         ...
 ```
 
-### `PGTimestampRepository`
+### `PGTimedRepo`
 
 ```python
-class PGTimestampRepository[T: TimestampEntity](PGRepository[T], TimestampRepository[T, PGUnitOfWork], PGTimestampRepositoryContract[T]):
+class PGTimedRepo[T: TimedModel](PGRepo[T], TimedRepo[T, PGUnitOfWork], PGTimedRepoContract[T]):
     ...
 ```
 
-### `PGPersistenceRepository`
+### `PGRecordRepo`
 
 ```python
-class PGPersistenceRepository[T: PersistenceEntity](PGIdentifiedRepository[T], PGTimestampRepository[T], PersistenceRepository[T, PGUnitOfWork], PGPersistenceRepositoryContract[T]):
+class PGRecordRepo[T: Record](PGIdRepo[T], PGTimedRepo[T], RecordRepo[T, PGUnitOfWork], PGRecordRepoContract[T]):
     ...
 ```

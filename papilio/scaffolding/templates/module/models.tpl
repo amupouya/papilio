@@ -1,6 +1,5 @@
-from papilio.infra.db.schema.entity import PersistenceEntity
+from papilio.infra.db.models import Record
 
 
-class <<P>>Model(PersistenceEntity):
-    # fields only — the table that carries them is in infra/tables.py
-    ...
+class <<P>>(Record, table=True):
+    __tablename__ = "tbl_<<PL>>"

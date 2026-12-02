@@ -11,14 +11,13 @@ from typing import TYPE_CHECKING
 from dishka import Provider
 from fastapi import APIRouter
 
-from papilio.core.config import get_settings
+from papilio.core.config import DEFAULT_MODELS, get_settings
 from papilio.core.logger import logger
 
 if TYPE_CHECKING:
     from elasticsearch import AsyncElasticsearch
     from elasticsearch.dsl import AsyncDocument
 
-    from papilio.function_tools.registry import FunctionTools
     from papilio.mcp.router import MCPRouter
 
 
@@ -33,14 +32,13 @@ class Bootstrapper:
         self,
         base_pkgs: Sequence[str] = (),
         *,
-        tables_path: str = "infra.tables",
+        models: str = DEFAULT_MODELS,
     ) -> None:
         self.base_pkgs = tuple(base_pkgs)
         self.providers_path = "providers"
-        self.tables_path = tables_path
+        self.models = models
         self.routers_path = "routers"
         self.tools_path = "tools"
-        self.function_tools_path = "function_tools"
         self.doc_path = "domain.documents"
 
     @cached_property
@@ -159,42 +157,25 @@ class Bootstrapper:
                         routers.append(obj)
         return routers
 
-    def boot_function_tools(self) -> list[FunctionTools]:
-        """Collect explicit Function Tool collections from selected modules."""
-        from papilio.function_tools.registry import FunctionTools
+    def load_models(self) -> None:
+        """Import each module's configured SQL models.
 
-        collections: list[FunctionTools] = []
-        for module_name in self.submodules:
-            files = self.import_package_modules(
-                f"{module_name}.{self.function_tools_path}", raise_nested=True
-            )
-            for module in files:
-                for _, obj in inspect.getmembers(module):
-                    if isinstance(obj, FunctionTools) and not any(
-                        obj is seen for seen in collections
-                    ):
-                        collections.append(obj)
-        return collections
-
-    def boot_sqlmodels(self) -> None:
-        """Import each module's configured table file or package.
-
-        Only the selected table files register on ``SQLModel.metadata``;
+        Only the selected model files register on ``SQLModel.metadata``;
         unrelated domain and infra files are not scanned.
         """
         for module_name in self.submodules:
             self.import_package_modules(
-                f"{module_name}.{self.tables_path}", raise_nested=True
+                f"{module_name}.{self.models}", raise_nested=True
             )
 
     def boot_providers(self) -> list[Provider]:
         """Instantiate local providers in each feature's file or package.
 
-        Tables are imported first; concrete repositories name their table
-        explicitly, and providers import those repositories. Imported provider
+        Model discovery runs first. Providers import repositories with explicit
+        model bindings. Imported provider
         classes are not registered implicitly.
         """
-        self.boot_sqlmodels()
+        self.load_models()
         providers = []
         seen: set[type[Provider]] = set()
         for module_name in self.submodules:
@@ -266,6 +247,6 @@ class Bootstrapper:
 
 @lru_cache
 def get_bootstrapper() -> Bootstrapper:
-    """Build from the configured module roots and table discovery path."""
+    """Build from the configured module roots and model discovery path."""
     config = get_settings()
-    return Bootstrapper(config.app.modules, tables_path=config.app.tables_path)
+    return Bootstrapper(config.app.modules, models=config.app.models)

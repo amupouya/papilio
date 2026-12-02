@@ -44,9 +44,7 @@ def create_app(
 ) -> FastAPI:
     """Build an app; extra options go directly to FastAPI."""
     config = settings if settings is not None else get_settings()
-    bootstrapper = Bootstrapper(
-        config.app.modules, tables_path=config.app.tables_path
-    )
+    bootstrapper = Bootstrapper(config.app.modules, models=config.app.models)
     discovered = bootstrapper.boot_providers()
     discovered_routers = bootstrapper.boot_routers()
     container = make_async_container(
