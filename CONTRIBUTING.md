@@ -1,0 +1,37 @@
+# Contributing to Papilio
+
+Pick a capability and agree on the caller, public imports, resource ownership
+and acceptance checks before implementing it. The [capability inventory](CAPABILITIES.md)
+lists the scope of the rebuild.
+
+Use a virtual environment with Python 3.13 or later and pip 25.1 or later.
+
+```sh
+python -m pip install --group dev -e .
+python -m ruff check .
+python -m ruff format --check .
+python -m pyright
+python -m pytest
+```
+
+Match test paths to the capability under test. Use `tests/unit` for isolated
+behavior, `tests/integration` for real services and resources, and
+`tests/packaging` for distributions and public imports. Include `__init__.py`
+in test packages. Document each capability when its public example passes from
+an installed wheel.
+
+## Build and check the package
+
+Run the distribution checks from the repository root.
+
+```sh
+python -m build
+python -m twine check --strict dist/*
+```
+
+The [CI workflow](.github/workflows/ci.yml) tests the installed wheel on
+Python 3.13 and 3.14. Packaging tests check public imports and the typing marker
+in an isolated process.
+
+The package version comes from `pyproject.toml`. When it changes, update both
+READMEs and the changelog.

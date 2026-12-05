@@ -13,133 +13,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  package:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.13", "3.14"]
-    env:
-      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
-      PAPILIO_TEST_POSTGRESQL: postgresql+asyncpg://postgres:papilio-test@127.0.0.1:5432/papilio_test
-      PAPILIO_TEST_POSTGRESQL_URL: postgresql+asyncpg://postgres:papilio-test@127.0.0.1:5432/papilio_test
-      PAPILIO_TEST_MYSQL: mysql+asyncmy://root:papilio-test@127.0.0.1:3306/papilio_test
-      PAPILIO_TEST_MARIADB: mysql+asyncmy://root:papilio-test@127.0.0.1:3307/papilio_test
-      PAPILIO_TEST_REDIS_URL: redis://127.0.0.1:6379/0
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: papilio-test
-          POSTGRES_DB: papilio_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d papilio_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: papilio-test
-          MYSQL_DATABASE: papilio_test
-          MYSQL_ROOT_HOST: "%"
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -ppapilio-test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 30
-      mariadb:
-        image: mariadb:11.4
-        env:
-          MARIADB_ROOT_PASSWORD: papilio-test
-          MARIADB_DATABASE: papilio_test
-          MARIADB_ROOT_HOST: "%"
-        ports:
-          - 3307:3306
-        options: >-
-          --health-cmd "healthcheck.sh --connect --innodb_initialized"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 30
-      redis:
-        image: redis:7.4-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+        python-version: ['3.13', '3.14']
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - name: Install test, documentation and build dependencies
+      - name: Install development tools
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes unixodbc
-          python -m pip install --upgrade pip
-          python -m pip install '.[dev,docs]' hatchling build twine
-          python -m pip check
-      - name: Check style, types and documentation
+          python -m pip install --upgrade 'pip>=25.1'
+          python -m pip install --group dev
+      - name: Check style and types
         run: |
-          ruff check papilio tests scripts
-          ruff format --check papilio tests scripts
-          pyright
-          python -m mkdocs build --strict
-      - name: Configure the disposable test database
-        run: python scripts/ci/configure.py
-      - name: Install permuted-field extension in disposable PostgreSQL
-        run: python scripts/ci/install_permuteseq.py "${{ job.services.postgres.id }}"
-      - name: Run all tests
-        run: >-
-          python -m pytest -p pytest_asyncio.plugin -p papilio.testing.plugin
-          --junitxml=test-results.xml
-      - name: Require expected integration coverage
-        run: python scripts/ci/check_results.py test-results.xml
-      - name: Build and check distributions
+          python -m ruff check .
+          python -m ruff format --check .
+          python -m pyright
+      - name: Build and verify distributions
         run: |
           python -m build
           python -m twine check --strict dist/*
-      - name: Smoke test the base-only installed wheel
+      - name: Test the installed wheel
         run: |
-          python -m venv "$RUNNER_TEMP/wheel-smoke"
-          "$RUNNER_TEMP/wheel-smoke/bin/python" -m pip install dist/*.whl
-          "$RUNNER_TEMP/wheel-smoke/bin/python" -m pip check
+          python -m pip install dist/*.whl
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/wheel-smoke/bin/python" "$GITHUB_WORKSPACE/scripts/ci/smoke_wheel.py"
-      - name: Collect diagnostics
-        if: always()
-        env:
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
-          MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
-          REDIS_CONTAINER: ${{ job.services.redis.id }}
-        run: |
-          mkdir -p ci-logs
-          python -m pip freeze > ci-logs/dependencies.txt
-          docker logs "$POSTGRES_CONTAINER" > ci-logs/postgres.log 2>&1 || true
-          docker logs "$MYSQL_CONTAINER" > ci-logs/mysql.log 2>&1 || true
-          docker logs "$MARIADB_CONTAINER" > ci-logs/mariadb.log 2>&1 || true
-          docker logs "$REDIS_CONTAINER" > ci-logs/redis.log 2>&1 || true
-      - name: Save test results, diagnostics and distributions
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: checks-${{ matrix.python-version }}
-          path: |
-            test-results.xml
-            ci-logs/
-            dist/
-          retention-days: 7
+          python -I -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests"
