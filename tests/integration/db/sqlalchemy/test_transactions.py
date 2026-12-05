@@ -1,11 +1,23 @@
-from asyncio import run
+from asyncio import create_task, run, sleep
+from collections.abc import Callable
 from pathlib import Path
 from typing import assert_type
 
 import pytest
+from anyio import CancelScope
 from sqlalchemy.exc import InvalidRequestError
 
 from papilio.db.sqlalchemy import URL, AsyncSession, Engine, transactions
+from papilio.db.sqlalchemy.dishka import (
+    EngineProvider,
+    FromDishka,
+    Provider,
+    Scope,
+    SessionHandler,
+    make_async_container,
+    provide,  # pyright: ignore[reportUnknownVariableType]
+    session,
+)
 from papilio.db.sqlalchemy.engine import AsyncAdaptedQueuePool
 
 
@@ -159,5 +171,100 @@ def test_atomic_requires_a_bound_session() -> None:
     async def exercise() -> None:
         with pytest.raises(RuntimeError, match="use_session"):
             await write(1)
+
+    run(exercise())
+
+
+class Ledger:
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+
+
+class Billing:
+    def __init__(self, ledger: Ledger) -> None:
+        self.ledger = ledger
+
+    @transactions.atomic()
+    async def settle(self, number: int, cancel: Callable[[], None] | None) -> None:
+        assert transactions.current_session() is self.ledger.db
+        await add(self.ledger.db, number)
+        if cancel is not None:
+            cancel()
+            await sleep(0)
+        if number == 2:
+            raise OperationError()
+
+
+class Handler(SessionHandler):
+    @session
+    async def call(
+        self,
+        billing: FromDishka[Billing],
+        number: int,
+        cancel: Callable[[], None] | None = None,
+    ) -> None:
+        if number == 3:
+            await create_task(billing.settle(number, cancel))
+        else:
+            await billing.settle(number, cancel)
+
+
+class BillingProvider(Provider):
+    ledger = provide(Ledger, scope=Scope.REQUEST)
+    billing = provide(Billing, scope=Scope.REQUEST)
+    handler = provide(Handler, scope=Scope.APP)
+
+
+def test_plain_service_uses_dishka_session_and_cleans_up_on_failure() -> None:
+    async def exercise() -> None:
+        app = make_async_container(
+            EngineProvider("sqlite+aiosqlite://"), BillingProvider()
+        )
+        try:
+            engine = await app.get(Engine)
+            await prepare(engine)
+            handler = await app.get(Handler)
+            await handler.call(1)
+            with pytest.raises(OperationError):
+                await handler.call(2)
+            with pytest.raises(RuntimeError, match="separate database session"):
+                await handler.call(3)
+            with CancelScope() as scope:
+                await handler.call(4, scope.cancel)
+            assert scope.cancelled_caught
+            assert await entries(engine) == [1]
+            with pytest.raises(RuntimeError, match="use_session"):
+                transactions.current_session()
+        finally:
+            await app.close()
+
+    run(exercise())
+
+
+def test_named_provider_keeps_nested_blocks_on_the_selected_session() -> None:
+    async def exercise() -> None:
+        main_engine = EngineProvider("sqlite+aiosqlite://")
+        ledger_engine = EngineProvider(
+            "sqlite+aiosqlite://",
+            component="ledger",
+            connect_args={"autocommit": False},
+        )
+        app = make_async_container(main_engine, ledger_engine, BillingProvider())
+        try:
+            main = await app.get(Engine)
+            ledger = await app.get(Engine, component="ledger")
+            await prepare(main)
+            await prepare(ledger)
+            async with app() as request:
+                primary = await request.get(AsyncSession)
+                db = await request.get(AsyncSession, component="ledger")
+                with transactions.use_session(primary):
+                    with transactions.use_session(db):
+                        await write(1)
+                    assert transactions.current_session() is primary
+            assert await entries(main) == []
+            assert await entries(ledger) == [1]
+        finally:
+            await app.close()
 
     run(exercise())
