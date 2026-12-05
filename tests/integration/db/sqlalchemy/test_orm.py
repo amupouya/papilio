@@ -1,5 +1,6 @@
 from asyncio import run
 from datetime import UTC, datetime
+from types import ModuleType
 from typing import assert_type
 from uuid import UUID, uuid4
 
@@ -7,8 +8,16 @@ import pytest
 from sqlalchemy.orm import DeclarativeBase
 
 from papilio.db.sqlalchemy import Engine, insert, select, update
-from papilio.db.sqlalchemy.dialects import sqlite
+from papilio.db.sqlalchemy.dialects import (
+    mariadb,
+    mssql,
+    mysql,
+    oracle,
+    postgresql,
+    sqlite,
+)
 from papilio.db.sqlalchemy.orm import (
+    JSONValue,
     Mapped,
     Model,
     col,
@@ -152,3 +161,74 @@ def test_model_coexists_with_native_declarative_base() -> None:
 
     assert Order(number="papilio").asrow() == {"number": "papilio"}
     assert NativeOrder(number="native").number == "native"
+
+
+@pytest.mark.parametrize(
+    ("columns", "native"),
+    [
+        (col, types),
+        (postgresql.col, postgresql.native),
+        (sqlite.col, sqlite.native),
+        (mysql.col, mysql.native),
+        (mariadb.col, mariadb.native),
+        (mssql.col, mssql.native),
+        (oracle.col, oracle.native),
+    ],
+)
+def test_native_column_types_are_available_directly(
+    columns: object, native: ModuleType
+) -> None:
+    type_bases = {
+        "TypeEngine",
+        "TypeDecorator",
+        "UserDefinedType",
+        "Variant",
+        "NamedType",
+    }
+    exports = getattr(native, "__all__", vars(native))
+    names = {
+        name
+        for name in exports
+        if not name.startswith("_")
+        and name not in type_bases
+        and isinstance(candidate := getattr(native, name), type)
+        and issubclass(candidate, types.TypeEngine)
+    }
+    assert names
+    missing = {name for name in names if not callable(getattr(columns, name, None))}
+    assert not missing
+
+
+def test_dialect_fields_use_native_types_and_options() -> None:
+    class PostgresEvent(Model):
+        metadata = schema.MetaData()
+        __tablename__ = "orm_postgres_events"
+
+        id = postgresql.col.Int(primary_key=True)
+        payload: Mapped[JSONValue] = postgresql.col.JSONB(none_as_null=True)
+
+    table = PostgresEvent.__table__
+    assert isinstance(table, schema.Table)
+    payload_type = table.c.payload.type
+    assert isinstance(payload_type, postgresql.native.JSONB)
+    assert payload_type.none_as_null
+    ddl = schema.CreateTable(table)
+    assert "payload JSONB NOT NULL" in str(
+        ddl.compile(dialect=postgresql.native.dialect())
+    )
+
+
+def test_mysql_columns_share_native_mariadb_types() -> None:
+    class MariaEvent(Model):
+        metadata = schema.MetaData()
+        __tablename__ = "orm_maria_events"
+
+        id: Mapped[int] = mariadb.col.BIGINT(unsigned=True, primary_key=True)
+        tag = mariadb.col.VARCHAR(length=32, charset="utf8mb4", index=True)
+
+    table = MariaEvent.__table__
+    assert isinstance(table, schema.Table)
+    ddl = schema.CreateTable(table)
+    compiled = str(ddl.compile(dialect=mysql.native.dialect()))
+    assert "BIGINT UNSIGNED" in compiled
+    assert "VARCHAR(32) CHARACTER SET utf8mb4" in compiled
