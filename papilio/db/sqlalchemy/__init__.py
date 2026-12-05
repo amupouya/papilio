@@ -1,4 +1,5 @@
 from . import transactions
+from ._native import insert, select, update
 from .engine import (
     URL,
     AsyncEngine,
@@ -24,8 +25,11 @@ __all__ = [
     "async_sessionmaker",
     "create_async_engine",
     "create_engine",
+    "insert",
     "make_url",
     "open_async_engine",
     "open_engine",
+    "select",
     "transactions",
+    "update",
 ]
