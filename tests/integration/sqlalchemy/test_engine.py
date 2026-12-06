@@ -1,4 +1,5 @@
 from asyncio import CancelledError, current_task, run, sleep
+from datetime import datetime
 from pathlib import Path
 from typing import assert_type
 
@@ -7,11 +8,10 @@ import pytest
 from papilio_db.sqlalchemy import (
     URL,
     AsyncEngine,
-    SyncEngine,
+    AsyncSession,
+    Engine,
     create_async_engine,
-    create_engine,
     open_async_engine,
-    open_engine,
 )
 from papilio_db.sqlalchemy.engine import AsyncAdaptedQueuePool, NullPool
 
@@ -63,32 +63,15 @@ def test_async_scope_borrows_existing_engine() -> None:
     run(exercise())
 
 
-def test_sync_scope_closes_owned_engine_after_error() -> None:
-    engine: SyncEngine | None = None
-    pool: NullPool | None = None
-    with pytest.raises(ValueError, match="application error"):
-        with open_engine("sqlite://", poolclass=NullPool) as owned:
-            assert_type(owned, SyncEngine)
-            engine = owned
-            native_pool = owned.pool
-            assert isinstance(native_pool, NullPool)
-            pool = native_pool
-            with owned.connect() as connection:
-                result = connection.exec_driver_sql("SELECT 1")
-                assert result.scalar_one() == 1
-            raise ValueError("application error")
+def test_engine_session_queries_use_the_native_session() -> None:
+    async def exercise() -> None:
+        async with Engine("sqlite+aiosqlite://") as engine:
+            async with engine.session() as db:
+                assert_type(db, AsyncSession)
+                assert await db.ping() is True
+                assert db.in_transaction()
+                timestamp = await db.now()
+                assert_type(timestamp, datetime)
+                assert isinstance(timestamp, datetime)
 
-    assert engine is not None
-    assert pool is not None
-    assert engine.pool is not pool
-
-
-def test_sync_scope_borrows_existing_engine() -> None:
-    engine = create_engine("sqlite://")
-    try:
-        pool = engine.pool
-        with open_engine(engine) as borrowed:
-            assert borrowed is engine
-        assert engine.pool is pool
-    finally:
-        engine.dispose()
+    run(exercise())

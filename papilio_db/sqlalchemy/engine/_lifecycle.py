@@ -1,8 +1,8 @@
 from asyncio import CancelledError, create_task, shield
-from collections.abc import AsyncGenerator, Generator, Mapping
-from contextlib import asynccontextmanager, contextmanager
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 
-from ._native import URL, AsyncEngine, SyncEngine, create_async_engine, create_engine
+from ._native import URL, AsyncEngine, create_async_engine
 
 
 def create_managed_async_engine(
@@ -22,24 +22,6 @@ async def dispose_async_engine(engine: AsyncEngine) -> None:
     except CancelledError:
         await shield(disposal)
         raise
-
-
-@contextmanager
-def open_engine(
-    source: str | URL | SyncEngine, /, **options: object
-) -> Generator[SyncEngine]:
-    """Dispose an engine created from a URL, or borrow an existing engine."""
-    if isinstance(source, SyncEngine):
-        if options:
-            raise TypeError("Engine options require a URL, not an existing engine.")
-        yield source
-        return
-
-    engine = create_engine(source, **options)
-    try:
-        yield engine
-    finally:
-        engine.dispose()
 
 
 @asynccontextmanager

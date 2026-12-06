@@ -1,7 +1,6 @@
 try:
-    from sqlalchemy import create_engine, create_pool_from_url, event
-    from sqlalchemy.engine import URL, Connection, make_url
-    from sqlalchemy.engine import Engine as SyncEngine
+    from sqlalchemy import event
+    from sqlalchemy.engine import URL, make_url
     from sqlalchemy.ext.asyncio import (
         AsyncConnection,
         AsyncEngine,
@@ -15,8 +14,6 @@ try:
         AsyncAdaptedQueuePool,
         NullPool,
         Pool,
-        QueuePool,
-        SingletonThreadPool,
         StaticPool,
     )
 except ModuleNotFoundError as error:
@@ -34,18 +31,12 @@ __all__ = [
     "AsyncConnection",
     "AsyncEngine",
     "AsyncSession",
-    "Connection",
     "NullPool",
     "Pool",
-    "QueuePool",
-    "SingletonThreadPool",
     "StaticPool",
-    "SyncEngine",
     "async_sessionmaker",
     "create_async_engine",
     "create_async_pool_from_url",
-    "create_engine",
-    "create_pool_from_url",
     "event",
     "make_url",
 ]

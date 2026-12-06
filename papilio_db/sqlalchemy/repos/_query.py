@@ -1,4 +1,4 @@
-from ..engine import AsyncSession
+from ..engine._native import AsyncSession
 
 
 class QueryRepo:

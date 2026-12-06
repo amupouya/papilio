@@ -1,7 +1,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from ..engine import AsyncSession
+from ..engine._native import AsyncSession
 from ._binding import current_session
 from ._native import AsyncSessionTransaction, CancelScope, SessionTransactionOrigin
 

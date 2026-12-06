@@ -3,7 +3,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from ..engine import AsyncSession
+from ..engine._native import AsyncSession
 
 _current_session = ContextVar[tuple[Task[object] | None, AsyncSession] | None](
     "papilio_current_session", default=None

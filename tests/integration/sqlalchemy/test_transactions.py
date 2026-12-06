@@ -6,6 +6,7 @@ from typing import assert_type
 import pytest
 from anyio import CancelScope
 from sqlalchemy.exc import InvalidRequestError
+from sqlalchemy.ext.asyncio import AsyncSession as NativeAsyncSession
 
 from papilio_db.sqlalchemy import URL, AsyncSession, Engine, transactions
 from papilio_db.sqlalchemy.dishka import (
@@ -30,7 +31,7 @@ async def prepare(engine: Engine) -> None:
         await connection.exec_driver_sql("CREATE TABLE entry (number INTEGER)")
 
 
-async def add(db: AsyncSession, number: int) -> None:
+async def add(db: NativeAsyncSession, number: int) -> None:
     conn = await db.connection()
     await conn.exec_driver_sql("INSERT INTO entry VALUES (?)", (number,))
 
@@ -154,7 +155,7 @@ def test_core_connection_savepoint_leaves_commit_with_owner() -> None:
             await prepare(engine)
             async with engine.native.connect() as connection:
                 outer = await connection.begin()
-                async with AsyncSession(
+                async with NativeAsyncSession(
                     bind=connection, join_transaction_mode="create_savepoint"
                 ) as db:
                     with transactions.use_session(db):

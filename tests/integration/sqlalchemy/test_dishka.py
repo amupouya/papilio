@@ -1,4 +1,5 @@
 from asyncio import run
+from datetime import datetime
 from pathlib import Path
 
 from papilio_db.sqlalchemy import (
@@ -35,6 +36,8 @@ def test_provider_scopes_engine_and_sessions(tmp_path: Path) -> None:
                 session = await first.get(AsyncSession)
                 assert await first.get(AsyncSession) is session
                 assert await second.get(AsyncSession) is not session
+                assert await session.ping()
+                assert isinstance(await session.now(), datetime)
                 connection = await session.connection()
                 await connection.exec_driver_sql("INSERT INTO item VALUES ('pending')")
                 assert pool.checkedout() == 1

@@ -1,18 +1,9 @@
 from types import TracebackType
-from typing import Self, TypedDict
+from typing import Self
 
+from .._internal._session import AsyncSession, SessionOptions
 from ._lifecycle import create_managed_async_engine, dispose_async_engine
-from ._native import URL, AsyncEngine, AsyncSession, async_sessionmaker
-
-
-class SessionOptions(TypedDict, total=False):
-    """Options for the native session factory owned by a database."""
-
-    autoflush: bool
-    autobegin: bool
-    expire_on_commit: bool
-    close_resets_only: bool
-    info: dict[str, object]
+from ._native import URL, AsyncEngine, async_sessionmaker
 
 
 class Engine:
@@ -31,7 +22,9 @@ class Engine:
         options: SessionOptions = {"expire_on_commit": False}
         if session_options is not None:
             options.update(session_options)
-        self.session_factory = async_sessionmaker(engine, **options)
+        self.session_factory = async_sessionmaker(
+            engine, class_=AsyncSession, **options
+        )
 
     @property
     def native(self) -> AsyncEngine:
