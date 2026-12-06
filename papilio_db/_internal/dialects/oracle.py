@@ -23,7 +23,7 @@ from ...tools.exceptions import (
     TransactionExc,
     UnsupportedOperationExc,
 )
-from .._diagnostics import Location, as_int, as_str
+from .._diagnostics import Location, as_int, as_sqlstate, as_str, state_type
 
 _NAME = r'(?:[\w$#]+|"[\w$#]+")'
 _CONSTRAINT = compile(
@@ -74,6 +74,7 @@ _CODES: dict[int, type[DatabaseExc]] = {
     2290: CheckExc,
     2291: ForeignKeyExc,
     2292: ForeignKeyExc,
+    3050: StatementExc,
     3113: ConnectionExc,
     3114: ConnectionExc,
     3135: ConnectionExc,
@@ -109,6 +110,28 @@ def decode(error: BaseException, fallback: type[DatabaseExc]) -> DatabaseExc:
     full_code = as_str(getattr(source, "full_code", None))
     if full_code and not _FULL_CODE.fullmatch(full_code):
         full_code = None
+    message = as_str(getattr(source, "message", None))
+    return _decode(fallback, code, full_code, message)
+
+
+def decode_odbc(error: BaseException, fallback: type[DatabaseExc]) -> DatabaseExc:
+    state = as_sqlstate(error.args[0]) if error.args else None
+    message = as_str(error.args[1]) if len(error.args) > 1 else None
+    match = _FULL_CODE.search(message) if message else None
+    if match is None or message is None:
+        return _decode(fallback, None, None, message, state)
+    full_code = match[0]
+    code = int(full_code[4:]) if full_code.startswith("ORA-") else None
+    return _decode(fallback, code, full_code, message[match.start() :], state)
+
+
+def _decode(
+    fallback: type[DatabaseExc],
+    code: int | None,
+    full_code: str | None,
+    message: str | None,
+    state: str | None = None,
+) -> DatabaseExc:
     category = _DRIVER_CODES.get(full_code) if full_code else None
     if (
         category is None
@@ -116,8 +139,7 @@ def decode(error: BaseException, fallback: type[DatabaseExc]) -> DatabaseExc:
         and (full_code is None or full_code.startswith("ORA-"))
     ):
         category = _CODES.get(code)
-    exc = category or fallback
-    message = as_str(getattr(source, "message", None))
+    exc = category or state_type(state, fallback)
     location: Location = {}
     if message:
         if exc in (ConflictExc, ForeignKeyExc, CheckExc):
@@ -143,4 +165,6 @@ def decode(error: BaseException, fallback: type[DatabaseExc]) -> DatabaseExc:
                     "table": match[2].strip('"'),
                     "columns": (match[3].strip('"'),),
                 }
-    return exc(dialect="oracle", native_code=full_code or code, **location)
+    return exc(
+        dialect="oracle", native_code=full_code or code, sqlstate=state, **location
+    )

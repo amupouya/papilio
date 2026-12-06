@@ -29,6 +29,9 @@ _STATES: dict[str, type[DatabaseExc]] = {
     "HYC00": UnsupportedOperationExc,
     "HYT00": QueryTimeoutExc,
     "HYT01": ConnectionExc,
+    "IM002": ConnectionExc,
+    "IM003": ConnectionExc,
+    "IM004": ConnectionExc,
 }
 
 _STATE_CLASSES: dict[str, type[DatabaseExc]] = {
