@@ -1,4 +1,4 @@
-from sqlalchemy import ExecutionContext, schema, types
+from sqlalchemy import ExecutionContext, inspect, schema, types
 from sqlalchemy.ext.instrumentation import InstrumentationManager
 from sqlalchemy.orm import (
     DeclarativeMeta,
@@ -29,6 +29,7 @@ __all__ = [
     "SchemaEventTarget",
     "TextClause",
     "contains_eager",
+    "inspect",
     "joinedload",
     "mapped_column",
     "raiseload",

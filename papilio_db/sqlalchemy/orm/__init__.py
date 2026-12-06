@@ -1,3 +1,4 @@
+from ._discovery import discover_metadata, discover_models
 from ._model import Model
 from ._native import (
     Mapped,
@@ -18,6 +19,8 @@ __all__ = [
     "Model",
     "col",
     "contains_eager",
+    "discover_metadata",
+    "discover_models",
     "joinedload",
     "mapped_column",
     "raiseload",
