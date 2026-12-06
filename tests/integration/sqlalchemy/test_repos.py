@@ -7,8 +7,7 @@ import pytest
 from papilio_db.sqlalchemy import Engine, select, transactions
 from papilio_db.sqlalchemy.dialects import sqlite
 from papilio_db.sqlalchemy.orm import Mapped, Model, col, schema
-from papilio_db.sqlalchemy.queries import ExecutionOptions, values_grid
-from papilio_db.sqlalchemy.repos import IdRepo, QueryRepo
+from papilio_db.sqlalchemy.repos import ExecutionOptions, IdRepo, QueryRepo, values_grid
 
 
 class Order(Model):
