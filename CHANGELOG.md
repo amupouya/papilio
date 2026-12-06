@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.0.1
+
+- Accept an imported Python package in `papilio_db.tools.discovery.from_path()`.
+  Package discovery uses Python's native package walker and includes the
+  package itself.
+
 ## 6.0.0
 
 This is the first standalone release of Papilio DB. Install `papilio-db`

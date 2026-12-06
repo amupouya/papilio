@@ -7,7 +7,7 @@
   <p>ابزارهای دیتابیس رابطه‌ای برای برنامه‌های ماژولار پایتون</p>
   <p>ساخته‌شده با <a href="https://www.sqlalchemy.org/">SQLAlchemy</a> و یکپارچه‌سازی اختیاری <a href="https://dishka.readthedocs.io/">Dishka</a></p>
   <p>
-    <a href="https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md#600"><img alt="نسخهٔ ۶.۰.۰ مخزن" src="https://img.shields.io/badge/version-6.0.0-008E77"></a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md#601"><img alt="نسخهٔ ۶.۰.۱ مخزن" src="https://img.shields.io/badge/version-6.0.1-008E77"></a>
     <a href="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml"><img alt="وضعیت CI روی main" src="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
     <a href="https://github.com/amupouya/papilio-db/blob/main/docs/README.md"><img alt="پایتون ۳.۱۳ تا ۳.۱۴" src="https://img.shields.io/badge/Python-3.13%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
     <a href="https://github.com/amupouya/papilio-db/blob/main/LICENSE"><img alt="مجوز MIT" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
