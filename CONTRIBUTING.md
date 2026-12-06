@@ -47,5 +47,19 @@ The runner starts and removes its own container. For `mssql`, install the
 Microsoft ODBC Driver 18 and `aioodbc` on the host. For `permuteseq`, the
 runner builds the extension image from the pinned PGXN archive.
 
+Run the [Tortoise live workflow](.github/workflows/tortoise-live.yml) for the
+six native Tortoise backends. Its local runner uses a disposable database for
+each invocation.
+
+```sh
+python -m pip install '.[tortoise-dishka]' pytest asyncpg
+bash tests/integration/tortoise/run_live.sh postgresql
+```
+
+Install `asyncmy` for MySQL or MariaDB, or `asyncodbc` and the matching system
+ODBC driver for SQL Server and Oracle. Set `TORTOISE_ORACLE_ODBC_DRIVER` to the
+registered Oracle driver name. The SQL Server runner defaults to Microsoft
+ODBC Driver 18.
+
 The package version comes from `pyproject.toml`. When it changes, update both
 READMEs and the changelog.

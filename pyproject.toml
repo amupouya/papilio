@@ -51,6 +51,7 @@ packages = ["papilio_db"]
 only-include = [
     ".github/workflows/ci.yml",
     ".github/workflows/sqlalchemy-live.yml",
+    ".github/workflows/tortoise-live.yml",
     "CAPABILITIES.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md",

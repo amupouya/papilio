@@ -1,0 +1,87 @@
+name: Tortoise live databases
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  databases:
+    name: ${{ matrix.backend }} Tortoise
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: sqlite
+            driver: aiosqlite
+          - backend: postgresql
+            driver: asyncpg
+          - backend: mysql
+            driver: asyncmy
+          - backend: mariadb
+            driver: asyncmy
+          - backend: mssql
+            driver: 'asyncodbc>=0.1.1,<1'
+          - backend: oracle
+            driver: 'asyncodbc>=0.1.1,<1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Install SQL Server ODBC driver
+        if: matrix.backend == 'mssql'
+        run: |
+          if ! odbcinst -q -d -n 'ODBC Driver 18 for SQL Server'; then
+            package="$RUNNER_TEMP/packages-microsoft-prod.deb"
+            curl --fail --silent --show-error --location \
+              https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb \
+              --output "$package"
+            sudo dpkg -i "$package"
+            sudo apt-get update
+            sudo env ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18
+          fi
+      - name: Install Oracle Instant Client and ODBC driver
+        if: matrix.backend == 'oracle'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libodbc2 libodbcinst2 libaio1t64
+          cd "$RUNNER_TEMP"
+          url=https://download.oracle.com/otn_software/linux/instantclient/1927000
+          curl --fail --silent --show-error --location --retry 3 \
+            "$url/instantclient-basiclite-linux.x64-19.27.0.0.0dbru.zip" --output basic.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            "$url/instantclient-odbc-linux.x64-19.27.0.0.0dbru.zip" --output odbc.zip
+          sha256sum --check <<'HASHES'
+          d3afba50f0bd272f86c09befa450fcc4426d1c3f88fa70c9a30a233df942ea11  basic.zip
+          49d26cc183f12d8f8e9f1c936f6250c4800f12eb28d61d756b0a6809ac484a50  odbc.zip
+          HASHES
+          unzip -oq basic.zip
+          unzip -oq odbc.zip
+          client="$RUNNER_TEMP/instantclient_19_27"
+          ln -s /usr/lib/x86_64-linux-gnu/libaio.so.1t64 "$client/libaio.so.1"
+          printf '[Oracle Instant Client]\nDriver=%s/libsqora.so.19.1\n' "$client" > odbcinst.ini
+          {
+            printf 'TORTOISE_ORACLE_ODBC_DRIVER=Oracle Instant Client\n'
+            printf 'ODBCSYSINI=%s\n' "$RUNNER_TEMP"
+            printf 'LD_LIBRARY_PATH=%s\n' "$client"
+          } >> "$GITHUB_ENV"
+      - name: Install the wheel and async driver
+        env:
+          DB_DRIVER: ${{ matrix.driver }}
+        run: |
+          python -m pip install 'build>=1.2,<2'
+          python -m build --wheel --outdir "$RUNNER_TEMP/wheels"
+          wheels=("$RUNNER_TEMP"/wheels/*.whl)
+          python -m pip install "${wheels[0]}[tortoise-dishka]" 'pytest>=9,<10' "$DB_DRIVER"
+      - name: Run repositories, transactions, and migrations
+        env:
+          DB_BACKEND: ${{ matrix.backend }}
+        run: |
+          cd "$RUNNER_TEMP"
+          bash "$GITHUB_WORKSPACE/tests/integration/tortoise/run_live.sh" "$DB_BACKEND"
