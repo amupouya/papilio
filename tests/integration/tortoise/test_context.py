@@ -3,6 +3,7 @@ from asyncio import sleep
 from importlib import import_module
 from os import getenv
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import pytest
@@ -26,10 +27,10 @@ class Entry(Model):
 
 async def query(context: TortoiseContext, sql: str) -> list[dict[str, object]]:
     db = context.db()
-    rows: list[dict[str, object]] = (
-        await db.execute_query_dict(sql)  # pyright: ignore[reportUnknownMemberType]
+    return cast(
+        list[dict[str, object]],
+        await db.execute_query_dict(sql),  # pyright: ignore[reportUnknownMemberType]
     )
-    return rows
 
 
 def test_open_context_uses_native_configuration_without_creating_tables() -> None:
