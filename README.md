@@ -27,6 +27,10 @@ Define models and repositories in the feature modules that own them. Open the en
 | --- | --- |
 | [**SQLite**](#run-your-first-query-with-sqlite) | Define typed models and relationships, execute native statements, and return models from repository writes. |
 | [**PostgreSQL**](#save-your-first-order-with-postgresql) | Share atomic transactions across repositories, upsert batches, and use PostgreSQL types and query helpers. |
+| [**MySQL**][mysql] | Use typed models, MySQL columns, and `ON DUPLICATE KEY UPDATE` helpers. |
+| [**MariaDB**][mariadb] | Use the same repository API with MariaDB's native statements and upserts. |
+| [**SQL Server**][mssql] | Connect through an async ODBC driver and use SQL Server types and native `OUTPUT` clauses. |
+| [**Oracle**][oracle] | Connect with the async thin driver, use Oracle types, and retrieve values with native `RETURNING INTO`. |
 | [**Dishka**][extras] | Inject the engine and scoped database sessions into application services. |
 
 ## Run your first query with SQLite
@@ -157,7 +161,7 @@ Order 42: paid=True
 
 ## Choose a database
 
-Papilio DB ships dialect helpers for PostgreSQL, SQLite, MySQL, MariaDB, SQL Server, and Oracle. Choose the SQLAlchemy URL and install the driver for your database. The extras cover Dishka session injection, spatial columns, and PostgreSQL vector columns. [Installation and supported extras][extras] · [Database capabilities][capabilities]
+Papilio DB ships dialect helpers for [PostgreSQL][postgresql], [SQLite][sqlite], [MySQL][mysql], [MariaDB][mariadb], [SQL Server][mssql], and [Oracle][oracle]. Each guide covers driver installation, a connection URL, and a [shared repository example][portable]. [Optional integrations][extras] · [Database capabilities][capabilities]
 
 ## License
 
@@ -167,6 +171,13 @@ Papilio DB is distributed under the [MIT License][license].
 
 [quickstart]: docs/README.md
 [extras]: docs/README.md#integrations-and-extras
+[postgresql]: docs/databases.md#postgresql
+[sqlite]: docs/databases.md#sqlite
+[mysql]: docs/databases.md#mysql
+[mariadb]: docs/databases.md#mariadb
+[mssql]: docs/databases.md#sql-server
+[oracle]: docs/databases.md#oracle
+[portable]: docs/databases.md#shared-repository-example
 [capabilities]: CAPABILITIES.md
 [changelog]: CHANGELOG.md
 [contributing]: CONTRIBUTING.md

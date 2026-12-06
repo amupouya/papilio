@@ -27,6 +27,10 @@
 | --- | --- |
 | [**SQLite**](#اجرای-اولین-کوئری-با-sqlite) | مدل و رابطهٔ تایپ‌دار تعریف کنید، statementهای native را اجرا کنید و مدل را از عملیات نوشتن بگیرید. |
 | [**PostgreSQL**](#ثبت-اولین-سفارش-با-postgresql) | تراکنش اتمیک بین repositoryها داشته باشید، upsert گروهی بزنید و از typeها و ابزارهای کوئری PostgreSQL استفاده کنید. |
+| [**MySQL**][mysql] | از مدل‌های تایپ‌دار، ستون‌های مخصوص MySQL و ابزارهای `ON DUPLICATE KEY UPDATE` استفاده کنید. |
+| [**MariaDB**][mariadb] | از همان API مربوط به repository همراه با statementهای native و upsert مخصوص MariaDB استفاده کنید. |
+| [**SQL Server**][mssql] | با درایور غیرهمگام ODBC متصل شوید و از typeهای SQL Server و `OUTPUT` استفاده کنید. |
+| [**Oracle**][oracle] | با درایور غیرهمگام thin متصل شوید و از typeهای Oracle و `RETURNING INTO` استفاده کنید. |
 | [**Dishka**][extras] | engine و سشن دیتابیس را با scope مناسب به سرویس‌ها تزریق کنید. |
 
 ## اجرای اولین کوئری با SQLite
@@ -157,7 +161,7 @@ Order 42: paid=True
 
 ## انتخاب دیتابیس
 
-ابزارهای dialect برای PostgreSQL، SQLite، MySQL، MariaDB، SQL Server و Oracle در دسترس‌اند. URL و درایور مربوط به دیتابیس را انتخاب کنید. افزونه‌ها تزریق سشن با Dishka، ستون‌های مکانی و ستون‌های برداری PostgreSQL را پوشش می‌دهند. [راهنمای نصب و گزینه‌ها][extras] · [قابلیت‌های دیتابیس][capabilities]
+ابزارهای dialect برای [PostgreSQL][postgresql]، [SQLite][sqlite]، [MySQL][mysql]، [MariaDB][mariadb]، [SQL Server][mssql] و [Oracle][oracle] در دسترس‌اند. راهنمای هر دیتابیس نصب درایور، URL اتصال و [مثال مشترک repository][portable] را پوشش می‌دهد. [یکپارچه‌سازی‌های اختیاری][extras] · [قابلیت‌های دیتابیس][capabilities]
 
 ## مجوز
 
@@ -167,6 +171,13 @@ Papilio DB با [مجوز MIT][license] منتشر می‌شود.
 
 [quickstart]: docs/README.md
 [extras]: docs/README.md#integrations-and-extras
+[postgresql]: docs/databases.md#postgresql
+[sqlite]: docs/databases.md#sqlite
+[mysql]: docs/databases.md#mysql
+[mariadb]: docs/databases.md#mariadb
+[mssql]: docs/databases.md#sql-server
+[oracle]: docs/databases.md#oracle
+[portable]: docs/databases.md#shared-repository-example
 [capabilities]: CAPABILITIES.md
 [changelog]: CHANGELOG.md
 [contributing]: CONTRIBUTING.md

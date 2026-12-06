@@ -1,5 +1,8 @@
 # Papilio DB quickstart
 
+For setup instructions and a portable repository example on all six dialects,
+see [Connect to a database](databases.md).
+
 Use Python 3.13 or later. From the repository checkout, create an environment
 and install the development package with the SQLAlchemy extra and the SQLite driver.
 
@@ -65,4 +68,4 @@ MySQL, MariaDB, SQL Server, and Oracle. Choose the appropriate SQLAlchemy URL
 and install its driver separately. The repository takes the application's session,
 so several repositories can share the same transaction.
 
-[Database capabilities](../CAPABILITIES.md) · [Contributing](../CONTRIBUTING.md)
+[Connect to a database](databases.md) · [Database capabilities](../CAPABILITIES.md) · [Contributing](../CONTRIBUTING.md)
