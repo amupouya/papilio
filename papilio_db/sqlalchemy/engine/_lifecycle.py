@@ -2,6 +2,7 @@ from asyncio import CancelledError, create_task, shield
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 
+from .._internal._exceptions import enable_exceptions
 from ._native import URL, AsyncEngine, create_async_engine
 
 
@@ -12,7 +13,9 @@ def create_managed_async_engine(
         if options:
             raise TypeError("Engine options require a URL, not an existing engine.")
         return source, False
-    return create_async_engine(source, **options), True
+    engine = create_async_engine(source, **options)
+    enable_exceptions(engine)
+    return engine, True
 
 
 async def dispose_async_engine(engine: AsyncEngine) -> None:

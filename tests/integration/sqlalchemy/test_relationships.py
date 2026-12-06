@@ -4,7 +4,7 @@ from asyncio import run
 from typing import assert_type
 
 import pytest
-from sqlalchemy.exc import IntegrityError, InvalidRequestError
+from sqlalchemy.exc import InvalidRequestError
 
 from papilio_db.sqlalchemy import Engine, insert, select
 from papilio_db.sqlalchemy.dialects import postgresql
@@ -18,6 +18,7 @@ from papilio_db.sqlalchemy.orm import (
     selectinload,
     types,
 )
+from papilio_db.tools.exceptions import ForeignKeyExc
 
 _metadata = schema.MetaData()
 order_tags = schema.Table(
@@ -122,9 +123,10 @@ def test_foreign_key_and_relationships_use_native_async_loading() -> None:
                 assert_type(order.customer, Customer)
                 assert order.customer is customer
 
-            with pytest.raises(IntegrityError, match="FOREIGN KEY constraint failed"):
+            with pytest.raises(ForeignKeyExc) as failure:
                 async with engine.session_factory.begin() as db:
                     stmt = insert(CustomerOrder).values(id=4, customer_id=999)
                     await db.execute(stmt)
+            assert failure.value.native_code == 787
 
     run(exercise())
