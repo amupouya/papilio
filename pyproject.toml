@@ -22,6 +22,7 @@ sqlalchemy-dishka = ["papilio-db[sqlalchemy]", "dishka>=1.8,<2"]
 sqlalchemy-geo = ["papilio-db[sqlalchemy]", "GeoAlchemy2>=0.20,<0.22"]
 sqlalchemy-pgvector = ["papilio-db[sqlalchemy]", "pgvector>=0.4.2,<0.5"]
 tortoise = ["tortoise-orm>=1.1.9,<2", "anyio>=4,<5"]
+tortoise-dishka = ["papilio-db[tortoise]", "dishka>=1.8,<2"]
 
 [dependency-groups]
 test = [
