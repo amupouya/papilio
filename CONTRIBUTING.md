@@ -33,5 +33,19 @@ The [CI workflow](.github/workflows/ci.yml) tests the installed wheel on
 Python 3.13 and 3.14. Packaging tests check public imports and the typing marker
 in an isolated process.
 
+Run the [SQLAlchemy live migrations workflow](.github/workflows/sqlalchemy-live.yml)
+manually to exercise generated revisions on the six database engines and the
+pgvector, PostGIS, and permuteseq PostgreSQL images. The same runner works
+locally with Docker and the database's async driver installed.
+
+```sh
+python -m pip install '.[sqlalchemy-alembic,sqlalchemy-geo,sqlalchemy-pgvector]' pytest asyncpg
+bash tests/integration/sqlalchemy/run_live_migrations.sh postgresql
+```
+
+The runner starts and removes its own container. For `mssql`, install the
+Microsoft ODBC Driver 18 and `aioodbc` on the host. For `permuteseq`, the
+runner builds the extension image from the pinned PGXN archive.
+
 The package version comes from `pyproject.toml`. When it changes, update both
 READMEs and the changelog.

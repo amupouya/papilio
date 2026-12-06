@@ -47,6 +47,7 @@ packages = ["papilio_db"]
 [tool.hatch.build.targets.sdist]
 only-include = [
     ".github/workflows/ci.yml",
+    ".github/workflows/sqlalchemy-live.yml",
     "CAPABILITIES.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
