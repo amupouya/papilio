@@ -14,3 +14,5 @@
   SQLAlchemy model discovery from Python modules, packages, files, or directories.
 - Add an optional managed Tortoise context with native connections and shared
   discovery for model modules.
+- Add optional Oxyde support for PostgreSQL, SQLite, and MySQL with managed
+  named pools, native models and queries, transaction joining, and Dishka.
