@@ -63,6 +63,7 @@ transaction and commits on successful exit.
 | `sqlalchemy-dishka` | The SQLAlchemy integration and Dishka providers for injection |
 | `sqlalchemy-geo` | The SQLAlchemy integration and GeoAlchemy2 spatial columns |
 | `sqlalchemy-pgvector` | The SQLAlchemy integration and PostgreSQL pgvector columns |
+| `tortoise` | A managed async Tortoise context and its native connection API |
 
 Dialect helpers live under `papilio_db.sqlalchemy.dialects` for PostgreSQL, SQLite,
 MySQL, MariaDB, SQL Server, and Oracle. Choose the appropriate SQLAlchemy URL
@@ -76,3 +77,39 @@ a generic type and an exact SQL type with the same name, the SQL type has a
 `col.SqlChar` declares a SQL `CHAR` column.
 
 [Connect to a database](databases.md) · [Database capabilities](../CAPABILITIES.md) · [Contributing](../CONTRIBUTING.md)
+
+## Open a Tortoise context
+
+Install the extra with `python -m pip install '.[tortoise]'` from the checkout.
+Given Tortoise models in `db.py` files under `app/orders`, use the shared
+discovery helper to select their module names. Open the context at the
+application's resource boundary and use the native connection inside it.
+
+```python
+from asyncio import run
+
+from papilio_db.tools.discovery import find_files
+from papilio_db.tortoise.context import open_context
+
+
+async def main() -> None:
+    modules = find_files("app/orders", filename="db.py")
+    async with open_context(
+        db_url="sqlite://orders.db",
+        modules={"orders": modules},
+    ) as orm:
+        client = orm.db()
+        rows = await client.execute_query_dict("SELECT 1 AS alive")
+        print(rows)
+
+
+if __name__ == "__main__":
+    run(main())
+```
+
+The app label is `orders`. Module names, loaded module objects, or a native
+`TortoiseConfig` or configuration dictionary are supported. Each
+`open_context()` call owns a fresh native context and closes its connections on
+exit. Child tasks can use their inherited context while the owner is active.
+Applications own schema changes and install drivers for non-SQLite databases
+separately.

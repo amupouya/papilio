@@ -14,7 +14,8 @@ model fields, and transaction boundaries.
 | Migrations | Use Alembic commands with async drivers and generate PostgreSQL extension prerequisites. [Migration guide](docs/migrations.md) |
 | Optional integrations | Use Dishka providers, spatial columns, or PostgreSQL vector columns through the corresponding extra. |
 
-Other ORMs can have independently selectable integrations when their usage
-is designed and verified.
+Tortoise is available through an independent extra. Open a managed native
+context, choose model modules with shared discovery, and use Tortoise's
+connection API. [Tortoise quickstart](docs/README.md#open-a-tortoise-context)
 
 [Installation and quickstart](docs/README.md)

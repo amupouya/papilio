@@ -12,3 +12,5 @@
   a name with a generic column helper, such as `SqlChar` and `SqlUuid`.
 - Add async Alembic migrations with the `papilio-alembic` command and optional
   SQLAlchemy model discovery from Python modules, packages, files, or directories.
+- Add an optional managed Tortoise context with native connections and shared
+  discovery for model modules.

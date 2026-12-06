@@ -21,7 +21,7 @@ package = distribution('papilio-db')
 assert all(path.parts[0] != 'papilio' for path in package.files or ())
 assert set(package.metadata.get_all('Provides-Extra', [])) == {
     'sqlalchemy', 'sqlalchemy-alembic', 'sqlalchemy-dishka', 'sqlalchemy-geo',
-    'sqlalchemy-pgvector',
+    'sqlalchemy-pgvector', 'tortoise',
 }
 assert all('; extra ==' in requirement for requirement in package.requires or ())
 assert package.metadata['License-Expression'] == 'MIT'
