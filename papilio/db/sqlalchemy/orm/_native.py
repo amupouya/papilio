@@ -5,8 +5,13 @@ from sqlalchemy.orm import (
     InstanceState,
     Mapped,
     Mapper,
+    contains_eager,
+    joinedload,
     mapped_column,
+    raiseload,
     registry,
+    relationship,
+    selectinload,
 )
 from sqlalchemy.sql.base import SchemaEventTarget
 from sqlalchemy.sql.elements import ColumnElement, TextClause
@@ -23,8 +28,13 @@ __all__ = [
     "Mapper",
     "SchemaEventTarget",
     "TextClause",
+    "contains_eager",
+    "joinedload",
     "mapped_column",
+    "raiseload",
     "registry",
+    "relationship",
     "schema",
+    "selectinload",
     "types",
 ]

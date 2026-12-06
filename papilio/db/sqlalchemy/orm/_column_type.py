@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from typing import Any, Literal, cast, overload
 
-from ._native import Mapped, mapped_column, types
+from ._native import Mapped, mapped_column, schema, types
 
 
 class ColumnType[T]:
@@ -26,9 +26,17 @@ class ColumnType[T]:
     def __call__(
         self, *type_args: object, nullable: bool = False, **options: Any
     ) -> Mapped[T | None]:
+        constructor_args: list[object] = []
+        foreign_keys: list[schema.ForeignKey] = []
+        for arg in type_args:
+            if isinstance(arg, schema.ForeignKey):
+                foreign_keys.append(arg)
+            else:
+                constructor_args.append(arg)
+
         type_args_by_name = {
             name: options.pop(name) for name in self._type_keywords if name in options
         }
-        data_type = self._constructor(*type_args, **type_args_by_name)
-        column = mapped_column(data_type, nullable=nullable, **options)
+        data_type = self._constructor(*constructor_args, **type_args_by_name)
+        column = mapped_column(data_type, *foreign_keys, nullable=nullable, **options)
         return cast(Mapped[T | None], column)

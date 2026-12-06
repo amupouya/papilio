@@ -5,7 +5,7 @@ from typing import Literal, Unpack, cast, overload
 from uuid import UUID as PythonUUID
 
 from ._column_type import ColumnType
-from ._native import Mapped, SchemaEventTarget, mapped_column, types
+from ._native import Mapped, SchemaEventTarget, mapped_column, schema, types
 from ._options import ColumnOptions
 
 type NumericValue = PythonDecimal | float
@@ -19,6 +19,8 @@ type JSONValue = (
 
 class Columns:
     """The common column declarations available in every dialect."""
+
+    FK = schema.ForeignKey
 
     @overload
     @staticmethod
