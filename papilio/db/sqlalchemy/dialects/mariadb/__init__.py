@@ -1,3 +1,3 @@
-from ..mysql import col, native
+from ..mysql import col, native, upsert, upsert_many
 
-__all__ = ["col", "native"]
+__all__ = ["col", "native", "upsert", "upsert_many"]
