@@ -65,8 +65,8 @@ def test_foreign_key_keeps_dialect_type_arguments() -> None:
         __tablename__ = "tag_references"
 
         id = postgresql.col.Int(primary_key=True)
-        code = postgresql.col.VARCHAR(32, unique=True)
-        parent_code = postgresql.col.VARCHAR(
+        code = postgresql.col.VarChar(32, unique=True)
+        parent_code = postgresql.col.VarChar(
             32,
             postgresql.col.FK("tag_references.code", ondelete="SET NULL"),
             nullable=True,

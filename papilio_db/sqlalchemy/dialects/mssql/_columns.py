@@ -2,49 +2,33 @@ from decimal import Decimal
 from typing import cast
 
 from ...orm._column_type import ColumnType
-from ...orm.col import Columns, JSONValue, NumericValue, UUIDValue
+from ...orm.col import FLOAT_OPTIONS, Columns, JSONValue, NumericValue, UUIDValue
 from ._native import native
 
 
 class SQLServerColumns(Columns):
-    BIT = ColumnType(
-        native.BIT,
-        "create_constraint",
-        "inherit_schema",
-        "metadata",
-        "name",
-        "quote",
-        "schema",
-    )
-    DATETIME2 = ColumnType(native.DATETIME2, "precision", "timezone")
-    DATETIMEOFFSET = ColumnType(native.DATETIMEOFFSET, "precision", "timezone")
-    DOUBLE_PRECISION = ColumnType[NumericValue](
-        native.DOUBLE_PRECISION,
-        "asdecimal",
-        "decimal_return_scale",
-        "precision",
-        "scale",
-    )
-    IMAGE = ColumnType(native.IMAGE, "length")
-    JSON = ColumnType[JSONValue](native.JSON, "none_as_null")
-    MONEY = ColumnType[Decimal](native.MONEY)
-    NTEXT = ColumnType(native.NTEXT, "collation", "length")
-    REAL = ColumnType[NumericValue](
-        native.REAL, "asdecimal", "decimal_return_scale", "precision", "scale"
-    )
-    ROWVERSION = ColumnType(native.ROWVERSION, "convert_int", "length")
-    SMALLDATETIME = ColumnType(native.SMALLDATETIME, "timezone")
-    SMALLMONEY = ColumnType[Decimal](native.SMALLMONEY)
-    SQL_VARIANT = ColumnType[object](native.SQL_VARIANT)
-    TIME = ColumnType(native.TIME, "precision", "timezone")
-    TIMESTAMP = ColumnType(native.TIMESTAMP, "convert_int", "length")
-    TINYINT = ColumnType(native.TINYINT)
-    UNIQUEIDENTIFIER = cast(
+    Bit = ColumnType(native.BIT, "create_constraint", "name")
+    DateTime2 = ColumnType(native.DATETIME2, "precision", "timezone")
+    DateTimeOffset = ColumnType(native.DATETIMEOFFSET, "precision", "timezone")
+    DoublePrecision = ColumnType[NumericValue](native.DOUBLE_PRECISION, *FLOAT_OPTIONS)
+    Image = ColumnType(native.IMAGE, "length")
+    Json = ColumnType[JSONValue](native.JSON, "none_as_null")
+    Money = ColumnType[Decimal](native.MONEY)
+    NText = ColumnType(native.NTEXT, "collation", "length")
+    Real = ColumnType[NumericValue](native.REAL, *FLOAT_OPTIONS)
+    RowVersion = ColumnType(native.ROWVERSION, "convert_int")
+    SmallDateTime = ColumnType(native.SMALLDATETIME, "timezone")
+    SmallMoney = ColumnType[Decimal](native.SMALLMONEY)
+    SqlVariant = ColumnType[object](native.SQL_VARIANT)
+    SqlTime = ColumnType(native.TIME, "precision", "timezone")
+    Timestamp = ColumnType(native.TIMESTAMP, "convert_int")
+    TinyInt = ColumnType(native.TINYINT)
+    UniqueIdentifier = cast(
         ColumnType[UUIDValue],
-        ColumnType(native.UNIQUEIDENTIFIER, "as_uuid", "native_uuid"),
+        ColumnType(native.UNIQUEIDENTIFIER, "as_uuid"),
     )
-    VARBINARY = ColumnType(native.VARBINARY, "filestream", "length")
-    XML = ColumnType(native.XML, "collation", "length")
+    VarBinary = ColumnType(native.VARBINARY, "filestream", "length")
+    Xml = ColumnType(native.XML, "collation", "length")
 
 
 col = SQLServerColumns()

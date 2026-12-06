@@ -18,13 +18,13 @@ _MYSQL_NUMERIC_OPTIONS = (*NUMERIC_OPTIONS, "unsigned", "zerofill")
 
 
 class MySQLColumns(Columns):
-    BIGINT = ColumnType(native.BIGINT, *_INTEGER_OPTIONS)
-    BIT = ColumnType[int](native.BIT, "length")
-    CHAR = ColumnType(native.CHAR, *_STRING_OPTIONS)
-    DATETIME = ColumnType(native.DATETIME, "fsp", "timezone")
-    DECIMAL = ColumnType[NumericValue](native.DECIMAL, *_MYSQL_NUMERIC_OPTIONS)
-    DOUBLE = ColumnType[NumericValue](native.DOUBLE, *_MYSQL_NUMERIC_OPTIONS)
-    ENUM = ColumnType(
+    SqlBigInt = ColumnType(native.BIGINT, *_INTEGER_OPTIONS)
+    Bit = ColumnType[int](native.BIT, "length")
+    SqlChar = ColumnType(native.CHAR, *_STRING_OPTIONS)
+    SqlDateTime = ColumnType(native.DATETIME, "fsp", "timezone")
+    SqlDecimal = ColumnType[NumericValue](native.DECIMAL, *_MYSQL_NUMERIC_OPTIONS)
+    SqlDouble = ColumnType[NumericValue](native.DOUBLE, *_MYSQL_NUMERIC_OPTIONS)
+    SqlEnum = ColumnType(
         native.ENUM,
         "ascii",
         "binary",
@@ -46,21 +46,21 @@ class MySQLColumns(Columns):
         "validate_strings",
         "values_callable",
     )
-    FLOAT = ColumnType[NumericValue](native.FLOAT, *_MYSQL_NUMERIC_OPTIONS)
-    INET4 = ColumnType(native.INET4)
-    INET6 = ColumnType(native.INET6)
-    INTEGER = ColumnType(native.INTEGER, *_INTEGER_OPTIONS)
-    JSON = ColumnType[JSONValue](native.JSON, "none_as_null")
-    LONGBLOB = ColumnType(native.LONGBLOB, "length")
-    LONGTEXT = ColumnType(native.LONGTEXT, *_STRING_OPTIONS)
-    MEDIUMBLOB = ColumnType(native.MEDIUMBLOB, "length")
-    MEDIUMINT = ColumnType(native.MEDIUMINT, *_INTEGER_OPTIONS)
-    MEDIUMTEXT = ColumnType(native.MEDIUMTEXT, *_STRING_OPTIONS)
-    NCHAR = ColumnType(native.NCHAR, *_STRING_OPTIONS)
-    NUMERIC = ColumnType[NumericValue](native.NUMERIC, *_MYSQL_NUMERIC_OPTIONS)
-    NVARCHAR = ColumnType(native.NVARCHAR, *_STRING_OPTIONS)
-    REAL = ColumnType[NumericValue](native.REAL, *_MYSQL_NUMERIC_OPTIONS)
-    SET = cast(
+    SqlFloat = ColumnType[NumericValue](native.FLOAT, *_MYSQL_NUMERIC_OPTIONS)
+    Inet4 = ColumnType(native.INET4)
+    Inet6 = ColumnType(native.INET6)
+    SqlInteger = ColumnType(native.INTEGER, *_INTEGER_OPTIONS)
+    Json = ColumnType[JSONValue](native.JSON, "none_as_null")
+    LongBlob = ColumnType(native.LONGBLOB, "length")
+    LongText = ColumnType(native.LONGTEXT, *_STRING_OPTIONS)
+    MediumBlob = ColumnType(native.MEDIUMBLOB, "length")
+    MediumInt = ColumnType(native.MEDIUMINT, *_INTEGER_OPTIONS)
+    MediumText = ColumnType(native.MEDIUMTEXT, *_STRING_OPTIONS)
+    NChar = ColumnType(native.NCHAR, *_STRING_OPTIONS)
+    SqlNumeric = ColumnType[NumericValue](native.NUMERIC, *_MYSQL_NUMERIC_OPTIONS)
+    NVarChar = ColumnType(native.NVARCHAR, *_STRING_OPTIONS)
+    Real = ColumnType[NumericValue](native.REAL, *_MYSQL_NUMERIC_OPTIONS)
+    Set = cast(
         ColumnType[set[str]],
         ColumnType(
             native.SET,
@@ -74,15 +74,15 @@ class MySQLColumns(Columns):
             "unicode",
         ),
     )
-    SMALLINT = ColumnType(native.SMALLINT, *_INTEGER_OPTIONS)
-    TEXT = ColumnType(native.TEXT, *_STRING_OPTIONS)
-    TIME = ColumnType(native.TIME, "fsp", "timezone")
-    TIMESTAMP = ColumnType(native.TIMESTAMP, "fsp", "timezone")
-    TINYBLOB = ColumnType(native.TINYBLOB, "length")
-    TINYINT = ColumnType(native.TINYINT, *_INTEGER_OPTIONS)
-    TINYTEXT = ColumnType(native.TINYTEXT, *_STRING_OPTIONS)
-    VARCHAR = ColumnType(native.VARCHAR, *_STRING_OPTIONS)
-    YEAR = ColumnType(native.YEAR, "display_width")
+    SqlSmallInt = ColumnType(native.SMALLINT, *_INTEGER_OPTIONS)
+    SqlText = ColumnType(native.TEXT, *_STRING_OPTIONS)
+    SqlTime = ColumnType(native.TIME, "fsp", "timezone")
+    Timestamp = ColumnType(native.TIMESTAMP, "fsp", "timezone")
+    TinyBlob = ColumnType(native.TINYBLOB, "length")
+    TinyInt = ColumnType(native.TINYINT, *_INTEGER_OPTIONS)
+    TinyText = ColumnType(native.TINYTEXT, *_STRING_OPTIONS)
+    VarChar = ColumnType(native.VARCHAR, *_STRING_OPTIONS)
+    Year = ColumnType(native.YEAR, "display_width")
 
 
 col = MySQLColumns()

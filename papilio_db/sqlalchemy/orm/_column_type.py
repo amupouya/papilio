@@ -1,11 +1,11 @@
 from collections.abc import Callable
 from typing import Any, Literal, cast, overload
 
-from ._native import Mapped, mapped_column, schema, types
+from ._native import Mapped, SchemaEventTarget, mapped_column, types
 
 
 class ColumnType[T]:
-    """Declare columns with a native type and its constructor keywords."""
+    """Adapt a native type constructor to a mapped column declaration."""
 
     def __init__(
         self, constructor: Callable[..., types.TypeEngine[T]], *type_keywords: str
@@ -27,10 +27,13 @@ class ColumnType[T]:
         self, *type_args: object, nullable: bool = False, **options: Any
     ) -> Mapped[T | None]:
         constructor_args: list[object] = []
-        foreign_keys: list[schema.ForeignKey] = []
+        constraints: list[SchemaEventTarget] = []
         for arg in type_args:
-            if isinstance(arg, schema.ForeignKey):
-                foreign_keys.append(arg)
+            # A native enum can be an ARRAY item type and a schema event target.
+            if isinstance(arg, SchemaEventTarget) and not isinstance(
+                arg, types.TypeEngine
+            ):
+                constraints.append(arg)
             else:
                 constructor_args.append(arg)
 
@@ -38,5 +41,5 @@ class ColumnType[T]:
             name: options.pop(name) for name in self._type_keywords if name in options
         }
         data_type = self._constructor(*constructor_args, **type_args_by_name)
-        column = mapped_column(data_type, *foreign_keys, nullable=nullable, **options)
+        column = mapped_column(data_type, *constraints, nullable=nullable, **options)
         return cast(Mapped[T | None], column)

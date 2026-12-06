@@ -10,7 +10,8 @@ from ._options import ColumnOptions
 
 type NumericValue = PythonDecimal | float
 
-NUMERIC_OPTIONS = ("asdecimal", "decimal_return_scale", "precision", "scale")
+FLOAT_OPTIONS = ("asdecimal", "decimal_return_scale", "precision")
+NUMERIC_OPTIONS = (*FLOAT_OPTIONS, "scale")
 type UUIDValue = PythonUUID | str
 type JSONValue = (
     None | bool | int | float | str | list[JSONValue] | dict[str, JSONValue]
@@ -198,26 +199,24 @@ class Columns:
         data_type = types.Text(collation=collation)
         return Columns.Field(data_type, *constraints, nullable=nullable, **options)
 
-    ARRAY = ColumnType(
+    Array = ColumnType(
         types.ARRAY[object], "as_tuple", "dimensions", "item_type", "zero_indexes"
     )
-    BIGINT = ColumnType(types.BIGINT)
-    BINARY = ColumnType(types.BINARY, "length")
-    BLOB = ColumnType(types.BLOB, "length")
-    BOOLEAN = ColumnType(types.BOOLEAN, "create_constraint", "name")
+    SqlBigInt = ColumnType(types.BIGINT)
+    SqlBinary = ColumnType(types.BINARY, "length")
+    Blob = ColumnType(types.BLOB, "length")
+    SqlBoolean = ColumnType(types.BOOLEAN, "create_constraint", "name")
     BigInteger = ColumnType(types.BigInteger)
     Boolean = ColumnType(types.Boolean, "create_constraint", "name")
-    CHAR = ColumnType(types.CHAR, "collation", "length")
-    CLOB = ColumnType(types.CLOB, "collation", "length")
-    DATE = ColumnType(types.DATE)
-    DATETIME = ColumnType(types.DATETIME, "timezone")
-    DECIMAL = ColumnType(types.DECIMAL[NumericValue], *NUMERIC_OPTIONS)
-    DOUBLE = ColumnType(types.DOUBLE[NumericValue], *NUMERIC_OPTIONS)
-    DOUBLE_PRECISION = ColumnType(
-        types.DOUBLE_PRECISION[NumericValue], *NUMERIC_OPTIONS
-    )
+    SqlChar = ColumnType(types.CHAR, "collation", "length")
+    Clob = ColumnType(types.CLOB, "collation", "length")
+    SqlDate = ColumnType(types.DATE)
+    SqlDateTime = ColumnType(types.DATETIME, "timezone")
+    SqlDecimal = ColumnType(types.DECIMAL[NumericValue], *NUMERIC_OPTIONS)
+    SqlDouble = ColumnType(types.DOUBLE[NumericValue], *FLOAT_OPTIONS)
+    DoublePrecision = ColumnType(types.DOUBLE_PRECISION[NumericValue], *FLOAT_OPTIONS)
     Date = ColumnType(types.Date)
-    Double = ColumnType(types.Double[NumericValue], *NUMERIC_OPTIONS)
+    Double = ColumnType(types.Double[NumericValue], *FLOAT_OPTIONS)
     Enum = cast(
         ColumnType[str | PythonEnum],
         ColumnType(
@@ -237,38 +236,38 @@ class Columns:
             "values_callable",
         ),
     )
-    FLOAT = ColumnType(types.FLOAT[NumericValue], *NUMERIC_OPTIONS)
-    Float = ColumnType(types.Float[NumericValue], *NUMERIC_OPTIONS)
-    INT = ColumnType(types.INT)
-    INTEGER = ColumnType(types.INTEGER)
+    SqlFloat = ColumnType(types.FLOAT[NumericValue], *FLOAT_OPTIONS)
+    Float = ColumnType(types.Float[NumericValue], *FLOAT_OPTIONS)
+    SqlInt = ColumnType(types.INT)
+    SqlInteger = ColumnType(types.INTEGER)
     Integer = ColumnType(types.Integer)
     Interval = ColumnType(types.Interval, "day_precision", "native", "second_precision")
-    JSON = ColumnType[JSONValue](types.JSON, "none_as_null")
+    Json = ColumnType[JSONValue](types.JSON, "none_as_null")
     LargeBinary = ColumnType(types.LargeBinary, "length")
     MatchType = ColumnType(types.MatchType, "create_constraint", "name")
-    NCHAR = ColumnType(types.NCHAR, "collation", "length")
-    NUMERIC = ColumnType(types.NUMERIC[NumericValue], *NUMERIC_OPTIONS)
-    NVARCHAR = ColumnType(types.NVARCHAR, "collation", "length")
+    NChar = ColumnType(types.NCHAR, "collation", "length")
+    SqlNumeric = ColumnType(types.NUMERIC[NumericValue], *NUMERIC_OPTIONS)
+    NVarChar = ColumnType(types.NVARCHAR, "collation", "length")
     NullType = ColumnType(types.NullType)
     Numeric = ColumnType(types.Numeric[NumericValue], *NUMERIC_OPTIONS)
     PickleType = ColumnType[object](
         types.PickleType, "comparator", "impl", "pickler", "protocol"
     )
-    REAL = ColumnType(types.REAL[NumericValue], *NUMERIC_OPTIONS)
-    SMALLINT = ColumnType(types.SMALLINT)
+    Real = ColumnType(types.REAL[NumericValue], *FLOAT_OPTIONS)
+    SqlSmallInt = ColumnType(types.SMALLINT)
     SmallInteger = ColumnType(types.SmallInteger)
     String = ColumnType(types.String, "collation", "length")
-    TEXT = ColumnType(types.TEXT, "collation", "length")
-    TIME = ColumnType(types.TIME, "timezone")
-    TIMESTAMP = ColumnType(types.TIMESTAMP, "timezone")
+    SqlText = ColumnType(types.TEXT, "collation", "length")
+    SqlTime = ColumnType(types.TIME, "timezone")
+    Timestamp = ColumnType(types.TIMESTAMP, "timezone")
     Time = ColumnType(types.Time, "timezone")
     TupleType = ColumnType(types.TupleType)
-    UUID = cast(ColumnType[UUIDValue], ColumnType(types.UUID, "as_uuid", "native_uuid"))
+    SqlUuid = cast(ColumnType[UUIDValue], ColumnType(types.UUID, "as_uuid"))
     Unicode = ColumnType(types.Unicode, "collation", "length")
     UnicodeText = ColumnType(types.UnicodeText, "collation", "length")
     Uuid = cast(ColumnType[UUIDValue], ColumnType(types.Uuid, "as_uuid", "native_uuid"))
-    VARBINARY = ColumnType(types.VARBINARY, "length")
-    VARCHAR = ColumnType(types.VARCHAR, "collation", "length")
+    VarBinary = ColumnType(types.VARBINARY, "length")
+    VarChar = ColumnType(types.VARCHAR, "collation", "length")
 
     BigInt = BigInteger
     Binary = LargeBinary

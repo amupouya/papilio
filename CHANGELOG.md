@@ -7,3 +7,6 @@
 - Include SQLAlchemy engines, sessions, transactions, typed models and
   relationships, and repository helpers, with optional Dishka, spatial,
   and PostgreSQL vector integrations.
+- Use PascalCase for common and dialect column types, including `Json`,
+  `Jsonb`, and `VarChar`. Use a `Sql` prefix for exact SQL types that share
+  a name with a generic column helper, such as `SqlChar` and `SqlUuid`.

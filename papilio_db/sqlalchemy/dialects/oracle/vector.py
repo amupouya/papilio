@@ -4,7 +4,7 @@ from ...orm import types
 from ._columns import col
 from ._native import ColumnElement, SQLColumnExpression, func, literal_column, native
 
-Vector = col.VECTOR
+Vector = col.Vector
 Metric = native.VectorDistanceType
 
 

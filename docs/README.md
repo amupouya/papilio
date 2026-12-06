@@ -68,4 +68,10 @@ MySQL, MariaDB, SQL Server, and Oracle. Choose the appropriate SQLAlchemy URL
 and install its driver separately. The repository takes the application's session,
 so several repositories can share the same transaction.
 
+Column types use PascalCase in `col`, for example `col.Json`,
+`postgresql.col.Jsonb`, and `mysql.col.VarChar`. When SQLAlchemy exposes both
+a generic type and an exact SQL type with the same name, the SQL type has a
+`Sql` prefix. For example, `col.Char` uses the portable string type and
+`col.SqlChar` declares a SQL `CHAR` column.
+
 [Connect to a database](databases.md) · [Database capabilities](../CAPABILITIES.md) · [Contributing](../CONTRIBUTING.md)
