@@ -1,10 +1,10 @@
 # Tortoise ORM
 
-Install the extra from the Papilio DB checkout. The first example uses SQLite
-and its bundled async driver.
+Install the Tortoise extra. The first example uses SQLite and its bundled
+async driver.
 
 ```sh
-python -m pip install '.[tortoise]'
+python -m pip install 'papilio-db[tortoise]'
 ```
 
 ## Create and query an order
@@ -122,7 +122,7 @@ keywords need to be checked.
 
 ## Optional dependency injection and errors
 
-Install `.[tortoise-dishka]` from the checkout for `ContextProvider(ctx)`. Pass the
+Install `papilio-db[tortoise-dishka]` for `ContextProvider(ctx)`. Pass the
 context that the application opened to the provider when constructing the
 Dishka container. This makes `TortoiseContext` injectable at application scope
 without making the container own the pool. Tasks that use model queries must

@@ -190,7 +190,7 @@ can automatically begin an implicit transaction.
 
 ## Inject a session with Dishka
 
-Install `.[sqlalchemy-dishka]` and `aiosqlite` from the checkout. The
+Install `papilio-db[sqlalchemy-dishka]` and `aiosqlite`. The
 `EngineProvider` supplies the managed engine and session factory at
 application scope and an async session at request scope. A `SessionHandler`
 receives its container through Dishka. Its `@session` methods resolve marked

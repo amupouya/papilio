@@ -18,18 +18,18 @@ and explicit transaction boundaries. Each integration is independently installab
 | --- | --- | --- |
 | SQLAlchemy | PostgreSQL, SQLite, MySQL, MariaDB, SQL Server, and Oracle | Native statements with an application-supplied async session |
 | Tortoise | PostgreSQL, SQLite, MySQL, MariaDB, SQL Server, and Oracle | Native QuerySets with an application-owned context |
-| Oxyde | PostgreSQL, SQLite, and MySQL | Native Query and model manager with a named pool |
+| Oxyde (experimental) | PostgreSQL, SQLite, and MySQL | Native Query and model manager with a named pool |
 
 ## Quickstart
 
-Use Python 3.13 or later. From the repository checkout, create an environment
-and install the SQLAlchemy extra and the SQLite driver. The example uses an
+Use Python 3.13 or later. Create an environment and install the SQLAlchemy
+extra and the SQLite driver from PyPI. The example uses an
 in-memory SQLite database.
 
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install '.[sqlalchemy]' aiosqlite
+python -m pip install 'papilio-db[sqlalchemy]' aiosqlite
 ```
 
 Save the following as `orders.py`.
@@ -114,7 +114,7 @@ a generic type and an exact SQL type with the same name, the SQL type has a
 
 ## Open a Tortoise context
 
-Install the extra with `python -m pip install '.[tortoise]'` from the checkout.
+Install the extra with `python -m pip install 'papilio-db[tortoise]'`.
 Given Tortoise models in `db.py` files under `app/orders`, use the shared
 discovery helper to select their module names. Open the context at the
 application's resource boundary and use the native connection inside it.

@@ -1,10 +1,10 @@
 # Oxyde
 
-Install the independently selectable Oxyde integration from the Papilio DB
-checkout with Python 3.13 or later. Oxyde supplies the async database drivers.
+The Oxyde integration is experimental. Install its extra with Python 3.13
+or later. Oxyde supplies the async database drivers.
 
 ```sh
-python -m pip install '.[oxyde]'
+python -m pip install 'papilio-db[oxyde]'
 ```
 
 | Database | Example URL | Migration `DIALECT` |
@@ -121,7 +121,7 @@ It prints `[{'number': 'A'}]`. Use `$1` in that statement on PostgreSQL.
 
 ## Dishka
 
-Install `.[oxyde-dishka]`, then pass the open pool to
+Install `papilio-db[oxyde-dishka]`, then pass the open pool to
 `papilio_db.oxyde.dishka.PoolProvider`. It provides `AsyncDatabase` at
 `Scope.APP`. Close the Dishka container before leaving the owning pool
 context. Services choose their own transaction boundaries.

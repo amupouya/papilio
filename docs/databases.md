@@ -1,7 +1,7 @@
 # Connect to a database
 
-Each section installs the SQLAlchemy integration and an async driver from a
-Papilio DB checkout. Set `PAPILIO_DB_URL` for the database you use, then run the
+Each section installs the SQLAlchemy integration and an async driver from
+PyPI. Set `PAPILIO_DB_URL` for the database you use, then run the
 [shared repository example](#shared-repository-example). The container commands
 start local databases with example credentials.
 
@@ -27,7 +27,7 @@ later is required. The driver examples use SQLAlchemy's native URL formats.
 SQLite runs in the Python process. Use this URL to open an in-memory database.
 
 ```bash
-python -m pip install '.[sqlalchemy]' aiosqlite
+python -m pip install 'papilio-db[sqlalchemy]' aiosqlite
 export PAPILIO_DB_URL='sqlite+aiosqlite://'
 ```
 
@@ -37,7 +37,7 @@ models on writes with SQLite 3.35 or later. [SQLite quickstart](README.md) · [S
 ## PostgreSQL
 
 ```bash
-python -m pip install '.[sqlalchemy]' asyncpg
+python -m pip install 'papilio-db[sqlalchemy]' asyncpg
 docker run --rm -d --name papilio-db-postgres \
   -e POSTGRES_USER=papilio -e POSTGRES_PASSWORD=papilio -e POSTGRES_DB=papilio \
   -p 127.0.0.1:55432:5432 postgres:17-bookworm
@@ -50,7 +50,7 @@ updates from a `VALUES` source. [PostgreSQL repository example](../README.md#sav
 ## MySQL
 
 ```bash
-python -m pip install '.[sqlalchemy]' asyncmy
+python -m pip install 'papilio-db[sqlalchemy]' asyncmy
 docker run --rm -d --name papilio-db-mysql \
   -e MYSQL_ROOT_PASSWORD=local-root -e MYSQL_DATABASE=papilio \
   -e MYSQL_USER=papilio -e MYSQL_PASSWORD=papilio \
@@ -64,7 +64,7 @@ Use the common `IdRepo` for model operations. `mysql.upsert` and
 ## MariaDB
 
 ```bash
-python -m pip install '.[sqlalchemy]' asyncmy
+python -m pip install 'papilio-db[sqlalchemy]' asyncmy
 docker run --rm -d --name papilio-db-mariadb \
   -e MARIADB_ROOT_PASSWORD=local-root -e MARIADB_DATABASE=papilio \
   -e MARIADB_USER=papilio -e MARIADB_PASSWORD=papilio \
@@ -81,7 +81,7 @@ statements, MariaDB 11.8 supports `RETURNING` on inserts and single-table delete
 Install [Microsoft ODBC Driver 18](https://learn.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server) on the machine that runs Python. Start SQL Server and wait for it to accept connections before creating the example database.
 
 ```bash
-python -m pip install '.[sqlalchemy]' aioodbc
+python -m pip install 'papilio-db[sqlalchemy]' aioodbc
 docker run --rm -d --name papilio-db-sqlserver \
   -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD='Papilio-Example1' \
   -p 127.0.0.1:51433:1433 mcr.microsoft.com/mssql/server:2022-latest
@@ -99,7 +99,7 @@ Use the `oracledb` async driver in thin mode and connect to the pluggable databa
 service `FREEPDB1`. Wait for the container's health check before running the example.
 
 ```bash
-python -m pip install '.[sqlalchemy]' oracledb
+python -m pip install 'papilio-db[sqlalchemy]' oracledb
 docker run --rm -d --name papilio-db-oracle \
   -e ORACLE_PASSWORD='Papilio-Example1' \
   -e APP_USER=papilio -e APP_USER_PASSWORD='Papilio-Example1' \

@@ -5,13 +5,13 @@ the revisions to your application's database.
 
 ## Create your first migration
 
-Install the migrations extra from a Papilio DB checkout and install the
-async driver. This walkthrough uses SQLite and the `orders.py` model from
+Install the migrations extra and the async driver. This walkthrough uses
+SQLite and the `orders.py` model from
 the [quickstart](README.md#quickstart). Run the initialization command in
 your application's directory with `orders.py` beside `alembic.ini`.
 
 ```sh
-python -m pip install '.[sqlalchemy-alembic]' aiosqlite
+python -m pip install 'papilio-db[sqlalchemy-alembic]' aiosqlite
 papilio-alembic init -t async migrations
 ```
 

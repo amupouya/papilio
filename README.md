@@ -1,27 +1,27 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.webp">
-    <img src="assets/logo-light.webp" width="540" alt="Papilio DB">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/amupouya/papilio-db/main/assets/logo-dark.webp">
+    <img src="https://raw.githubusercontent.com/amupouya/papilio-db/main/assets/logo-light.webp" width="540" alt="Papilio DB">
   </picture>
   <h1>Papilio DB</h1>
   <p>Relational database tools for modular Python applications.</p>
   <p>Powered by <a href="https://www.sqlalchemy.org/">SQLAlchemy</a>, with optional <a href="https://dishka.readthedocs.io/">Dishka</a> integration.</p>
   <p>
-    <a href="CHANGELOG.md#600dev1"><img alt="Repository version 6.0.0.dev1" src="https://img.shields.io/badge/version-6.0.0.dev1-008E77"></a>
-    <a href="https://github.com/amupouya/papilio/actions/workflows/ci.yml"><img alt="CI status on main" src="https://github.com/amupouya/papilio/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
-    <a href="docs/README.md"><img alt="Python 3.13–3.14" src="https://img.shields.io/badge/Python-3.13%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
-    <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md#600"><img alt="Repository version 6.0.0" src="https://img.shields.io/badge/version-6.0.0-008E77"></a>
+    <a href="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml"><img alt="CI status on main" src="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/docs/README.md"><img alt="Python 3.13–3.14" src="https://img.shields.io/badge/Python-3.13%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
   </p>
   <p>
-    <a href="docs/README.md">Documentation</a> ·
-    <a href="https://github.com/amupouya/papilio/releases">Releases</a> ·
-    <a href="README.fa.md">فارسی</a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/docs/README.md">Documentation</a> ·
+    <a href="https://github.com/amupouya/papilio-db/releases">Releases</a> ·
+    <a href="https://github.com/amupouya/papilio-db/blob/main/README.fa.md">فارسی</a>
   </p>
 </div>
 
 Define models and repositories in the feature modules that own them. Open the engine at the application boundary and pass the same session to repositories that share a transaction.
 
-[Start learning Papilio DB](docs/README.md) · [Build a feature with SQLAlchemy](docs/sqlalchemy.md) · [Manage schema changes](docs/migrations.md)
+[Start learning Papilio DB](https://github.com/amupouya/papilio-db/blob/main/docs/README.md) · [Build a feature with SQLAlchemy](https://github.com/amupouya/papilio-db/blob/main/docs/sqlalchemy.md) · [Manage schema changes](https://github.com/amupouya/papilio-db/blob/main/docs/migrations.md)
 
 ## What you can build
 
@@ -37,10 +37,10 @@ Define models and repositories in the feature modules that own them. Open the en
 
 ## Run your first query with SQLite
 
-From this checkout, install the SQLAlchemy extra and the SQLite driver in a Python 3.13 or 3.14 environment. The example uses an in-memory database.
+Install the SQLAlchemy extra and the SQLite driver in a Python 3.13 or 3.14 environment. The example uses an in-memory database.
 
 ```bash
-python -m pip install '.[sqlalchemy]' aiosqlite
+python -m pip install 'papilio-db[sqlalchemy]' aiosqlite
 ```
 
 Save this as `local_orders.py`.
@@ -91,10 +91,10 @@ $ python local_orders.py
 
 ## Save your first order with PostgreSQL
 
-The example uses a PostgreSQL repository to upsert a batch and update one order in the same transaction. Install the SQLAlchemy extra and the PostgreSQL driver from this checkout.
+The example uses a PostgreSQL repository to upsert a batch and update one order in the same transaction. Install the SQLAlchemy extra and the PostgreSQL driver.
 
 ```bash
-python -m pip install '.[sqlalchemy]' asyncpg
+python -m pip install 'papilio-db[sqlalchemy]' asyncpg
 ```
 
 Start a local PostgreSQL instance and wait for it to be ready. If you already have one, set `PAPILIO_DB_URL` to its asyncpg URL.
@@ -165,7 +165,7 @@ Order 42: paid=True
 
 Papilio DB ships dialect helpers for [PostgreSQL][postgresql], [SQLite][sqlite], [MySQL][mysql], [MariaDB][mariadb], [SQL Server][mssql], and [Oracle][oracle]. Each guide covers driver installation, a connection URL, and a [shared repository example][portable]. [Optional integrations][extras] · [Database capabilities][capabilities]
 
-[Tortoise](docs/tortoise.md) and [Oxyde](docs/oxyde.md) are independently selectable ORM integrations.
+[Tortoise](https://github.com/amupouya/papilio-db/blob/main/docs/tortoise.md) and the experimental [Oxyde integration](https://github.com/amupouya/papilio-db/blob/main/docs/oxyde.md) are independently installable.
 
 ## License
 
@@ -173,17 +173,17 @@ Papilio DB is distributed under the [MIT License][license].
 
 [Changelog][changelog] · [Contributing][contributing] · [Report an issue][issues]
 
-[quickstart]: docs/README.md
-[extras]: docs/README.md#integrations-and-extras
-[postgresql]: docs/databases.md#postgresql
-[sqlite]: docs/databases.md#sqlite
-[mysql]: docs/databases.md#mysql
-[mariadb]: docs/databases.md#mariadb
-[mssql]: docs/databases.md#sql-server
-[oracle]: docs/databases.md#oracle
-[portable]: docs/databases.md#shared-repository-example
-[capabilities]: CAPABILITIES.md
-[changelog]: CHANGELOG.md
-[contributing]: CONTRIBUTING.md
-[issues]: https://github.com/amupouya/papilio/issues
-[license]: LICENSE
+[quickstart]: https://github.com/amupouya/papilio-db/blob/main/docs/README.md
+[extras]: https://github.com/amupouya/papilio-db/blob/main/docs/README.md#integrations-and-extras
+[postgresql]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#postgresql
+[sqlite]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#sqlite
+[mysql]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#mysql
+[mariadb]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#mariadb
+[mssql]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#sql-server
+[oracle]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#oracle
+[portable]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#shared-repository-example
+[capabilities]: https://github.com/amupouya/papilio-db/blob/main/CAPABILITIES.md
+[changelog]: https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md
+[contributing]: https://github.com/amupouya/papilio-db/blob/main/CONTRIBUTING.md
+[issues]: https://github.com/amupouya/papilio-db/issues
+[license]: https://github.com/amupouya/papilio-db/blob/main/LICENSE

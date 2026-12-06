@@ -1,6 +1,9 @@
 # Changelog
 
-## 6.0.0.dev1
+## 6.0.0
+
+This is the first standalone release of Papilio DB. Install `papilio-db`
+with your integration extra and import it as `papilio_db`.
 
 - Package the relational database integration independently as `papilio-db`,
   with typed public imports under `papilio_db`.
@@ -12,7 +15,11 @@
   a name with a generic column helper, such as `SqlChar` and `SqlUuid`.
 - Add async Alembic migrations with the `papilio-alembic` command and optional
   SQLAlchemy model discovery from Python modules, packages, files, or directories.
-- Add an optional managed Tortoise context with native connections and shared
-  discovery for model modules.
-- Add optional Oxyde support for PostgreSQL, SQLite, and MySQL with managed
-  named pools, native models and queries, transaction joining, and Dishka.
+- Add Tortoise models, native queries, repositories, transactions, migrations,
+  and optional Dishka on six database engines.
+- Add experimental Oxyde support for PostgreSQL, SQLite, and MySQL with named
+  pools, native models and queries, transaction joining, and Dishka. See
+  the [guide](https://github.com/amupouya/papilio-db/blob/v6.0.0/docs/oxyde.md)
+  for known upstream write and migration limitations.
+- Add a learning guide, executable examples, and live database checks for
+  tagged releases.

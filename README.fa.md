@@ -1,27 +1,27 @@
 <div align="center" dir="rtl">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.webp">
-    <img src="assets/logo-light.webp" width="540" alt="Papilio DB">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/amupouya/papilio-db/main/assets/logo-dark.webp">
+    <img src="https://raw.githubusercontent.com/amupouya/papilio-db/main/assets/logo-light.webp" width="540" alt="Papilio DB">
   </picture>
   <h1>Papilio DB</h1>
   <p>ابزارهای دیتابیس رابطه‌ای برای برنامه‌های ماژولار پایتون</p>
   <p>ساخته‌شده با <a href="https://www.sqlalchemy.org/">SQLAlchemy</a> و یکپارچه‌سازی اختیاری <a href="https://dishka.readthedocs.io/">Dishka</a></p>
   <p>
-    <a href="CHANGELOG.md#600dev1"><img alt="نسخهٔ ۶.۰.۰.dev1 مخزن" src="https://img.shields.io/badge/version-6.0.0.dev1-008E77"></a>
-    <a href="https://github.com/amupouya/papilio/actions/workflows/ci.yml"><img alt="وضعیت CI روی main" src="https://github.com/amupouya/papilio/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
-    <a href="docs/README.md"><img alt="پایتون ۳.۱۳ تا ۳.۱۴" src="https://img.shields.io/badge/Python-3.13%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
-    <a href="LICENSE"><img alt="مجوز MIT" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md#600"><img alt="نسخهٔ ۶.۰.۰ مخزن" src="https://img.shields.io/badge/version-6.0.0-008E77"></a>
+    <a href="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml"><img alt="وضعیت CI روی main" src="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/docs/README.md"><img alt="پایتون ۳.۱۳ تا ۳.۱۴" src="https://img.shields.io/badge/Python-3.13%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/LICENSE"><img alt="مجوز MIT" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
   </p>
   <p>
-    <a href="docs/README.md">مستندات</a> ·
-    <a href="https://github.com/amupouya/papilio/releases">نسخه‌ها</a> ·
-    <a href="README.md">English</a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/docs/README.md">مستندات</a> ·
+    <a href="https://github.com/amupouya/papilio-db/releases">نسخه‌ها</a> ·
+    <a href="https://github.com/amupouya/papilio-db/blob/main/README.md">English</a>
   </p>
 </div>
 
 مدل‌ها و repositoryها را در ماژول مربوط به هر قابلیت تعریف کنید. engine را در ورودی برنامه باز کنید و برای repositoryهایی که تراکنش مشترک دارند، همان سشن را پاس بدهید.
 
-[مسیر یادگیری Papilio DB](docs/README.md) · [ساخت یک قابلیت با SQLAlchemy](docs/sqlalchemy.md) · [مدیریت تغییرات schema](docs/migrations.md)
+[مسیر یادگیری Papilio DB](https://github.com/amupouya/papilio-db/blob/main/docs/README.md) · [ساخت یک قابلیت با SQLAlchemy](https://github.com/amupouya/papilio-db/blob/main/docs/sqlalchemy.md) · [مدیریت تغییرات schema](https://github.com/amupouya/papilio-db/blob/main/docs/migrations.md)
 
 ## قابلیت‌های اصلی
 
@@ -37,10 +37,10 @@
 
 ## اجرای اولین کوئری با SQLite
 
-از همین checkout، در محیط پایتون ۳.۱۳ یا ۳.۱۴، گزینهٔ SQLAlchemy و درایور SQLite را نصب کنید. این مثال دیتابیس را در حافظه باز می‌کند.
+در محیط پایتون ۳.۱۳ یا ۳.۱۴، گزینهٔ SQLAlchemy و درایور SQLite را نصب کنید. این مثال دیتابیس را در حافظه باز می‌کند.
 
 ```bash
-python -m pip install '.[sqlalchemy]' aiosqlite
+python -m pip install 'papilio-db[sqlalchemy]' aiosqlite
 ```
 
 این مثال را با نام `local_orders.py` ذخیره کنید.
@@ -91,10 +91,10 @@ $ python local_orders.py
 
 ## ثبت اولین سفارش با PostgreSQL
 
-این مثال با repository مربوط به PostgreSQL، در یک تراکنش چند سفارش را upsert و یکی از آن‌ها را به‌روز می‌کند. گزینهٔ SQLAlchemy و درایور PostgreSQL را از همین checkout نصب کنید.
+این مثال با repository مربوط به PostgreSQL، در یک تراکنش چند سفارش را upsert و یکی از آن‌ها را به‌روز می‌کند. گزینهٔ SQLAlchemy و درایور PostgreSQL را نصب کنید.
 
 ```bash
-python -m pip install '.[sqlalchemy]' asyncpg
+python -m pip install 'papilio-db[sqlalchemy]' asyncpg
 ```
 
 PostgreSQL محلی را اجرا کنید و منتظر آماده‌شدنش بمانید. اگر نمونهٔ دیگری دارید، `PAPILIO_DB_URL` را روی URL درایور asyncpg آن تنظیم کنید.
@@ -165,7 +165,7 @@ Order 42: paid=True
 
 ابزارهای dialect برای [PostgreSQL][postgresql]، [SQLite][sqlite]، [MySQL][mysql]، [MariaDB][mariadb]، [SQL Server][mssql] و [Oracle][oracle] در دسترس‌اند. راهنمای هر دیتابیس نصب درایور، URL اتصال و [مثال مشترک repository][portable] را پوشش می‌دهد. [یکپارچه‌سازی‌های اختیاری][extras] · [قابلیت‌های دیتابیس][capabilities]
 
-[Tortoise](docs/tortoise.md) و [Oxyde](docs/oxyde.md) دو یکپارچه‌سازی ORM هستند که می‌توان جداگانه نصب کرد.
+[Tortoise](https://github.com/amupouya/papilio-db/blob/main/docs/tortoise.md) و [یکپارچه‌سازی آزمایشی Oxyde](https://github.com/amupouya/papilio-db/blob/main/docs/oxyde.md) جداگانه قابل نصب‌اند.
 
 ## مجوز
 
@@ -173,17 +173,17 @@ Papilio DB با [مجوز MIT][license] منتشر می‌شود.
 
 [تغییرات نسخه‌ها][changelog] · [مشارکت][contributing] · [گزارش مشکل][issues]
 
-[quickstart]: docs/README.md
-[extras]: docs/README.md#integrations-and-extras
-[postgresql]: docs/databases.md#postgresql
-[sqlite]: docs/databases.md#sqlite
-[mysql]: docs/databases.md#mysql
-[mariadb]: docs/databases.md#mariadb
-[mssql]: docs/databases.md#sql-server
-[oracle]: docs/databases.md#oracle
-[portable]: docs/databases.md#shared-repository-example
-[capabilities]: CAPABILITIES.md
-[changelog]: CHANGELOG.md
-[contributing]: CONTRIBUTING.md
-[issues]: https://github.com/amupouya/papilio/issues
-[license]: LICENSE
+[quickstart]: https://github.com/amupouya/papilio-db/blob/main/docs/README.md
+[extras]: https://github.com/amupouya/papilio-db/blob/main/docs/README.md#integrations-and-extras
+[postgresql]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#postgresql
+[sqlite]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#sqlite
+[mysql]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#mysql
+[mariadb]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#mariadb
+[mssql]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#sql-server
+[oracle]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#oracle
+[portable]: https://github.com/amupouya/papilio-db/blob/main/docs/databases.md#shared-repository-example
+[capabilities]: https://github.com/amupouya/papilio-db/blob/main/CAPABILITIES.md
+[changelog]: https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md
+[contributing]: https://github.com/amupouya/papilio-db/blob/main/CONTRIBUTING.md
+[issues]: https://github.com/amupouya/papilio-db/issues
+[license]: https://github.com/amupouya/papilio-db/blob/main/LICENSE

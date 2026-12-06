@@ -4,13 +4,19 @@ build-backend = "hatchling.build"
 
 [project]
 name = "papilio-db"
-version = "6.0.0.dev1"
+version = "6.0.0"
 description = "Typed relational database tools for modular Python applications"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/amupouya/papilio-db"
+Documentation = "https://github.com/amupouya/papilio-db/tree/main/docs"
+Issues = "https://github.com/amupouya/papilio-db/issues"
+Releases = "https://github.com/amupouya/papilio-db/releases"
 
 [project.scripts]
 papilio-alembic = "alembic.config:main"
