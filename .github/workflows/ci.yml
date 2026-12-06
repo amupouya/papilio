@@ -4,23 +4,122 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      live:
+        description: Run every live database job
+        type: boolean
+        default: false
+      publish:
+        description: Publish the verified tag to PyPI and GitHub Releases
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.publish && 'publish' || 'verify' }}
+  cancel-in-progress: ${{ !inputs.publish }}
 
 jobs:
   package:
-    name: Papilio DB on Python ${{ matrix.python-version }}
+    name: Build and verify distributions
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    steps:
+      - name: Require a tag when publishing
+        if: inputs.publish && github.ref_type != 'tag'
+        run: |
+          echo '::error::Select a version tag to publish.'
+          exit 1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Build the wheel and source distribution
+        run: |
+          python -m pip install --upgrade 'pip>=25.1'
+          python -m pip install --group build
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Check tagged release notes from the source distribution
+        if: github.ref_type == 'tag'
+        run: bash scripts/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.ref_type == 'tag'
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+
+  quality:
+    name: Style and types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Check style and types
+        run: |
+          python -m pip install --upgrade 'pip>=25.1'
+          python -m pip install --group dev
+          python -m ruff check .
+          python -m ruff format --check .
+          python -m pyright
+
+  installed-package:
+    name: ${{ matrix.profile }} on Python ${{ matrix.python-version }}
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         python-version: ['3.13', '3.14']
+        profile: [base, full]
+        include:
+          - python-version: '3.13'
+            profile: sqlalchemy
+            module: papilio_db.sqlalchemy
+          - python-version: '3.13'
+            profile: sqlalchemy-alembic
+            module: papilio_db.sqlalchemy.migrations
+          - python-version: '3.13'
+            profile: sqlalchemy-dishka
+            module: papilio_db.sqlalchemy.dishka
+          - python-version: '3.13'
+            profile: sqlalchemy-geo
+            module: papilio_db.sqlalchemy.dialects.postgresql.geo
+          - python-version: '3.13'
+            profile: sqlalchemy-pgvector
+            module: papilio_db.sqlalchemy.dialects.postgresql.vector
+          - python-version: '3.13'
+            profile: tortoise
+            module: papilio_db.tortoise
+          - python-version: '3.13'
+            profile: tortoise-dishka
+            module: papilio_db.tortoise.dishka
+          - python-version: '3.13'
+            profile: oxyde
+            module: papilio_db.oxyde
+          - python-version: '3.13'
+            profile: oxyde-dishka
+            module: papilio_db.oxyde.dishka
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -28,22 +127,159 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install development tools
-        run: |
-          python -m pip install --upgrade 'pip>=25.1'
-          python -m pip install --group dev
-      - name: Check style and types
-        run: |
-          python -m ruff check .
-          python -m ruff format --check .
-          python -m pyright
-      - name: Build and verify distributions
-        run: |
-          python -m build
-          python -m twine check --strict dist/*
-      - name: Test the installed wheel
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: distributions
+          path: ${{ runner.temp }}/dist
+      - name: Verify the installed wheel outside the checkout
+        working-directory: ${{ runner.temp }}
+        env:
+          PROFILE: ${{ matrix.profile }}
+          PROFILE_MODULE: ${{ matrix.module }}
         run: |
           wheels=(dist/*.whl)
-          python -m pip install "${wheels[0]}[sqlalchemy-alembic,sqlalchemy-dishka,sqlalchemy-geo,sqlalchemy-pgvector,tortoise-dishka]"
-          cd "$RUNNER_TEMP"
-          python -I -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests"
+          tests=("$GITHUB_WORKSPACE/tests/packaging")
+          package="${wheels[0]}"
+          drivers=()
+          case "$PROFILE" in
+            base) ;;
+            full)
+              package="$package[sqlalchemy-alembic,sqlalchemy-dishka,sqlalchemy-geo,sqlalchemy-pgvector,tortoise-dishka,oxyde-dishka]"
+              drivers=('aiosqlite>=0.20,<1')
+              tests=("$GITHUB_WORKSPACE/tests")
+              ;;
+            *) package="$package[$PROFILE]" ;;
+          esac
+          python -m pip install "$package" 'pytest>=9,<10' "${drivers[@]}"
+          python -m pip check
+          if [[ -n "$PROFILE_MODULE" ]]; then
+            python -I -c 'from importlib import import_module; from sys import argv; import_module(argv[1])' "$PROFILE_MODULE"
+          fi
+          python -I -m pytest --import-mode=importlib "${tests[@]}"
+
+  oxyde-live:
+    name: Oxyde on live databases
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: papilio
+          POSTGRES_PASSWORD: papilio-test
+          POSTGRES_DB: papilio
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U papilio -d papilio"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: papilio-root
+          MYSQL_USER: papilio
+          MYSQL_PASSWORD: papilio-test
+          MYSQL_DATABASE: papilio
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysql --protocol=tcp -h 127.0.0.1 -upapilio -ppapilio-test papilio -e 'SELECT 1'"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: distributions
+          path: ${{ runner.temp }}/dist
+      - name: Verify queries, transactions, and migrations from the wheel
+        working-directory: ${{ runner.temp }}
+        env:
+          PAPILIO_TEST_OXYDE_POSTGRESQL_URL: postgresql://papilio:papilio-test@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/papilio
+          PAPILIO_TEST_OXYDE_MYSQL_URL: mysql://papilio:papilio-test@127.0.0.1:${{ job.services.mysql.ports['3306'] }}/papilio
+        run: |
+          wheels=(dist/*.whl)
+          python -m pip install "${wheels[0]}[oxyde-dishka]" 'pytest>=9,<10'
+          python -I -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/integration/oxyde"
+
+  sqlalchemy-live:
+    if: github.ref_type == 'tag' || inputs.live
+    needs: package
+    uses: ./.github/workflows/sqlalchemy-live.yml
+    with:
+      distributions: distributions
+
+  tortoise-live:
+    if: github.ref_type == 'tag' || inputs.live
+    needs: package
+    uses: ./.github/workflows/tortoise-live.yml
+    with:
+      distributions: distributions
+
+  publish-package:
+    name: Publish to PyPI
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.publish
+    needs: [quality, installed-package, oxyde-live, sqlalchemy-live, tortoise-live]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/papilio-db/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+
+  github-release:
+    name: Create GitHub release
+    needs: publish-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: distributions
+          path: dist/
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-notes
+      - name: Publish release notes and distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" =~ (a|b|rc|\.dev)[0-9]+ ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md "${flags[@]}"
+
+  notify-release:
+    name: Announce the release on Telegram
+    needs: github-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require the release channel
+        env:
+          TELEGRAM_CHANNEL: ${{ vars.TELEGRAM_CHANNEL }}
+        run: test -n "$TELEGRAM_CHANNEL"
+      - uses: amupouya/papilio-relay@fbd9c6fabd7ddfabe0fcd93158a1e2480f57a961
+        with:
+          release-tag: ${{ github.ref_name }}
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          channel: ${{ vars.TELEGRAM_CHANNEL }}
+          projects: ${{ vars.PAPILIO_RELAY_PROJECTS }}

@@ -66,6 +66,7 @@ only-include = [
     "docs",
     "papilio_db",
     "pyproject.toml",
+    "scripts/release-notes.sh",
     "tests",
 ]
 

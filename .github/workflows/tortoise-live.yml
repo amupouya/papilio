@@ -2,6 +2,12 @@ name: Tortoise live databases
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      distributions:
+        description: Distributions artifact built by CI
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -71,12 +77,20 @@ jobs:
             printf 'ODBCSYSINI=%s\n' "$RUNNER_TEMP"
             printf 'LD_LIBRARY_PATH=%s\n' "$client"
           } >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: inputs.distributions != ''
+        with:
+          name: ${{ inputs.distributions }}
+          path: ${{ runner.temp }}/wheels
+      - name: Build the wheel for a standalone run
+        if: inputs.distributions == ''
+        run: |
+          python -m pip install 'build>=1.2,<2'
+          python -m build --wheel --outdir "$RUNNER_TEMP/wheels"
       - name: Install the wheel and async driver
         env:
           DB_DRIVER: ${{ matrix.driver }}
         run: |
-          python -m pip install 'build>=1.2,<2'
-          python -m build --wheel --outdir "$RUNNER_TEMP/wheels"
           wheels=("$RUNNER_TEMP"/wheels/*.whl)
           python -m pip install "${wheels[0]}[tortoise-dishka]" 'pytest>=9,<10' "$DB_DRIVER"
       - name: Run repositories, transactions, and migrations
