@@ -19,4 +19,8 @@ querysets and repositories on an application-owned context. The integration
 also offers transaction joining, optional Dishka injection, structured
 database errors, and native migration tooling. [Tortoise guide](docs/tortoise.md)
 
+Oxyde provides native typed models and queries, application-owned named pools,
+atomic blocks, and migrations on PostgreSQL, SQLite, and MySQL. Install its
+Dishka provider separately. [Oxyde guide](docs/oxyde.md)
+
 [Installation and quickstart](docs/README.md)

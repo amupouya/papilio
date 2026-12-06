@@ -1,24 +1,36 @@
 # Tortoise ORM
 
+Install the extra from the Papilio DB checkout. The first example uses SQLite
+and its bundled async driver.
+
 ```sh
-python -m pip install 'papilio-db[tortoise]'
+python -m pip install '.[tortoise]'
 ```
+
+## Create and query an order
 
 Declare models with native Tortoise fields through `papilio_db.tortoise.orm`.
 Choose the primary key and defaults in the model. `Repo[Model]` resolves the
-model when the repository class is declared. Use the same model directly
-for any Tortoise query.
+model when the repository class is declared. The application opens the
+context that supplies the database connection.
+
+Save this as `tortoise_orders.py` and run it. It prints
+`1 True ['A-43']`. The app label `shop` identifies this group of models.
+The example creates a temporary schema for the SQLite demonstration.
 
 ```python
+from asyncio import run
+
 from papilio_db.tortoise import transactions
+from papilio_db.tortoise.context import open_context
 from papilio_db.tortoise.orm import Model, QuerySet, col
 from papilio_db.tortoise.repos import Repo
 
 
 class Order(Model):
-    number = col.Char(24, primary_key=True)
-    paid = col.Bool(default=False)
-    memo = col.Char(80, null=True)
+    number: col.Field[str] = col.Char(24, primary_key=True)
+    paid: col.Field[bool] = col.Bool(default=False)
+    memo: col.Field[str | None] = col.Char(80, null=True)
 
 
 class Orders(Repo[Order]):
@@ -30,9 +42,35 @@ class Orders(Repo[Order]):
 async def settle(orders: Orders, numbers: list[str]) -> int:
     count = await orders.update_by_pks(numbers, paid=True)
     return count
+
+
+async def main() -> None:
+    async with open_context(
+        db_url="sqlite://:memory:",
+        modules={"shop": [__name__]},
+    ) as context:
+        await context.generate_schemas()
+        orders = Orders()
+
+        async with transactions.atomic():
+            await orders.create_many([Order(number="A-42"), Order(number="A-43")])
+            changed = await settle(orders, ["A-42"])
+            paid = await orders.get_by_pk("A-42")
+            assert paid is not None
+            unpaid = await orders.unpaid()
+            print(changed, paid.paid, [order.number for order in unpaid])
+
+
+if __name__ == "__main__":
+    run(main())
 ```
 
-Open [the application context](README.md#open-a-tortoise-context) before running ORM calls.
+Use [migrations](#migrations-and-discovery) for persistent schemas. The model
+can also build and await a native QuerySet directly, with methods such as
+`filter()`, `order_by()`, and `select_related()`.
+
+## Transactions, writes, and custom queries
+
 `atomic()` uses the configured default connection. Pass an alias to select
 a different connection. Nested `atomic()` calls on the same connection join
 the active Papilio transaction. Use `in_transaction()` to request Tortoise's
@@ -43,10 +81,12 @@ with the connection yielded by the transaction when a custom reader must
 share it.
 
 ```python
+from papilio_db.tortoise.context import ping
 from papilio_db.tortoise.repos import QueryRepo
 
 async with transactions.atomic() as db:
     reader = QueryRepo(db)
+    assert await ping(reader.db)
     changed = await settle(Orders(), ["A-42"])
 ```
 
@@ -82,11 +122,40 @@ keywords need to be checked.
 
 ## Optional dependency injection and errors
 
-Install `papilio-db[tortoise-dishka]` for `ContextProvider(ctx)`. Pass the
+Install `.[tortoise-dishka]` from the checkout for `ContextProvider(ctx)`. Pass the
 context that the application opened to the provider when constructing the
 Dishka container. This makes `TortoiseContext` injectable at application scope
 without making the container own the pool. Tasks that use model queries must
 inherit the active Tortoise context from the task that opened it.
+
+Save this as `tortoise_health.py` beside `tortoise_orders.py`. It prints `True`.
+
+```python
+from asyncio import run
+
+from dishka import make_async_container
+
+from papilio_db.tortoise import TortoiseContext, open_context
+from papilio_db.tortoise.context import ping
+from papilio_db.tortoise.dishka import ContextProvider
+
+
+async def main() -> None:
+    async with open_context(
+        db_url="sqlite://:memory:",
+        modules={"shop": ["tortoise_orders"]},
+    ) as context:
+        app = make_async_container(ContextProvider(context))
+        try:
+            db_context = await app.get(TortoiseContext)
+            print(await ping(db_context.db()))
+        finally:
+            await app.close()
+
+
+if __name__ == "__main__":
+    run(main())
+```
 
 Use `handle_errors()` around the operation, including the transaction exit
 when the caller needs to catch commit failures. Pass the dialect explicitly
@@ -107,15 +176,39 @@ except ConflictExc as error:
 ## Migrations and discovery
 
 Give each native app config a `models` list, a `default_connection` alias,
-and a `migrations` module. Use explicit module names or supply results from
-`from_file`, `from_path`, or `find_files` in
-`papilio_db.tools.discovery`. Runtime and CLI use the same config.
+and a `migrations` module. Put this in `settings.py` next to
+`tortoise_orders.py`, or use [model discovery](discovery.md) to select your
+application's modules.
+
+```python
+from os import environ
+
+TORTOISE_ORM = {
+    "connections": {"default": environ["DATABASE_URL"]},
+    "apps": {
+        "shop": {
+            "models": ["tortoise_orders"],
+            "default_connection": "default",
+            "migrations": "migrations",
+        }
+    },
+}
+```
+
+Run these commands from the same directory. The first revision creates
+the order table in `tortoise-orders.db`.
 
 ```sh
-tortoise -c app.db_config.TORTOISE_ORM init
-tortoise -c app.db_config.TORTOISE_ORM makemigrations
-tortoise -c app.db_config.TORTOISE_ORM migrate
+export DATABASE_URL='sqlite://tortoise-orders.db'
+tortoise -c settings.TORTOISE_ORM init
+tortoise -c settings.TORTOISE_ORM makemigrations
+tortoise -c settings.TORTOISE_ORM migrate
+tortoise -c settings.TORTOISE_ORM history
 ```
+
+At runtime, pass `TORTOISE_ORM` to `open_context()` and start running
+queries inside its context. Use the generated migration files to change
+the deployed schema.
 
 Inspect revisions with `sqlmigrate` and move back to a named revision with
 `downgrade`. For PostgreSQL extensions, add an explicit

@@ -21,6 +21,8 @@
 
 مدل‌ها و repositoryها را در ماژول مربوط به هر قابلیت تعریف کنید. engine را در ورودی برنامه باز کنید و برای repositoryهایی که تراکنش مشترک دارند، همان سشن را پاس بدهید.
 
+[مسیر یادگیری Papilio DB](docs/README.md) · [ساخت یک قابلیت با SQLAlchemy](docs/sqlalchemy.md) · [مدیریت تغییرات schema](docs/migrations.md)
+
 ## قابلیت‌های اصلی
 
 | یکپارچه‌سازی | کاربرد |
@@ -162,6 +164,8 @@ Order 42: paid=True
 ## انتخاب دیتابیس
 
 ابزارهای dialect برای [PostgreSQL][postgresql]، [SQLite][sqlite]، [MySQL][mysql]، [MariaDB][mariadb]، [SQL Server][mssql] و [Oracle][oracle] در دسترس‌اند. راهنمای هر دیتابیس نصب درایور، URL اتصال و [مثال مشترک repository][portable] را پوشش می‌دهد. [یکپارچه‌سازی‌های اختیاری][extras] · [قابلیت‌های دیتابیس][capabilities]
+
+[Tortoise](docs/tortoise.md) و [Oxyde](docs/oxyde.md) دو یکپارچه‌سازی ORM هستند که می‌توان جداگانه نصب کرد.
 
 ## مجوز
 

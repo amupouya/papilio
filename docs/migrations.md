@@ -1,7 +1,14 @@
 # SQLAlchemy migrations
 
+Use Alembic to generate versioned schema changes, review the SQL, and apply
+the revisions to your application's database.
+
+## Create your first migration
+
 Install the migrations extra from a Papilio DB checkout and install the
-async SQLAlchemy driver for your database.
+async driver. This walkthrough uses SQLite and the `orders.py` model from
+the [quickstart](README.md#quickstart). Run the initialization command in
+your application's directory with `orders.py` beside `alembic.ini`.
 
 ```sh
 python -m pip install '.[sqlalchemy-alembic]' aiosqlite
@@ -15,7 +22,7 @@ metadata that contains the application's imported models.
 ```python
 from os import environ
 
-from app.orders.models import Order
+from orders import Order
 from papilio_db.sqlalchemy.migrations import run_migrations
 
 run_migrations(Order.metadata, url=environ["DATABASE_URL"])
@@ -31,8 +38,77 @@ papilio-alembic upgrade head --sql
 papilio-alembic upgrade head
 papilio-alembic check
 papilio-alembic current
-papilio-alembic downgrade -1
 ```
+
+The first revision creates the `orders` table in `orders.db`. `check` compares
+model metadata with the current schema. `current` shows the revision recorded
+by the target database. Commit the reviewed revision with the model changes.
+
+## Add a column with existing data
+
+Save this as `seed_orders.py` and run it once after the first upgrade.
+
+```python
+from asyncio import run
+from os import environ
+
+from orders import Order
+
+from papilio_db.sqlalchemy import Engine, insert
+
+
+async def main() -> None:
+    async with Engine(environ["DATABASE_URL"]) as engine:
+        async with engine.session_factory.begin() as db:
+            await db.execute(insert(Order).values(id=1, paid=False))
+
+
+if __name__ == "__main__":
+    run(main())
+```
+
+Add a nullable field to `Order` and leave the existing fields as they are.
+
+```python
+memo: Mapped[str | None] = col.VarChar(80, nullable=True)
+```
+
+```sh
+papilio-alembic revision --autogenerate -m "add order memo"
+papilio-alembic upgrade head
+papilio-alembic check
+```
+
+Save the following as `verify_order.py`. After the upgrade,
+`python verify_order.py` prints `1 False None`. This checks the existing row
+and its newly added field.
+
+```python
+from asyncio import run
+from os import environ
+
+from orders import Order
+
+from papilio_db.sqlalchemy import Engine
+
+
+async def main() -> None:
+    async with Engine(environ["DATABASE_URL"]) as engine:
+        async with engine.session() as db:
+            order = await db.get(Order, 1)
+            assert order is not None
+            print(order.id, order.paid, order.memo)
+
+
+if __name__ == "__main__":
+    run(main())
+```
+
+On the disposable database, run `papilio-alembic downgrade -1` to remove the
+column, then `papilio-alembic current` to confirm that the first revision is
+the active one. Restore `orders.py` and the read query to match that revision
+before running the application against the downgraded schema. Test upgrades
+and downgrades on disposable copies with representative data before deployment.
 
 Review generated revisions before applying them. Revision history, branches,
 merges, and manual operations use Alembic's original commands and format.
@@ -62,13 +138,8 @@ Choose a Python module, package, `.py` file, or directory that contains models.
 Files and directories use the application's Python import path, so relative
 imports inside model packages work as they do during normal application imports.
 
-`papilio_db.tools.discovery` provides three selectors that return import names.
-`from_file()` selects one Python file, `from_path()` selects Python files
-recursively, and `find_files()` selects an exact filename across subdirectories.
-Paths are converted to import names relative to the working directory. For a
-layout such as `src/app`, pass `base="src"` to the selector and make that
-directory importable in Python. `handle()` imports one or more selections in
-order and skips duplicate module names.
+Use [the discovery guide](discovery.md) to choose one file, a directory,
+or matching filenames across features.
 
 In `env.py`, choose the model sources to load by default.
 

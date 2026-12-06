@@ -1,10 +1,30 @@
-# Papilio DB quickstart
+# Papilio DB documentation
 
-For setup instructions and a portable repository example on all six dialects,
-see [Connect to a database](databases.md).
+Papilio DB gives async Python applications typed database models, native queries,
+and explicit transaction boundaries. Each integration is independently installable.
+
+| If you want to | Start here |
+| --- | --- |
+| Run your first query with SQLite | [Quickstart](#quickstart) |
+| Connect to an existing database | [Drivers and URLs for all six SQLAlchemy dialects](databases.md) |
+| Write a feature with SQLAlchemy | [Models, relationships, repositories, transactions, and Dishka](sqlalchemy.md) |
+| Use Django-style model queries | [Tortoise models, QuerySets, and repositories](tortoise.md) |
+| Try Oxyde's async ORM | [Typed models, named pools, native queries, and migrations](oxyde.md) |
+| Change an existing schema | [SQLAlchemy migrations](migrations.md), [Tortoise migrations](tortoise.md#migrations-and-discovery), or [Oxyde migrations](oxyde.md#migrations-and-discovery) |
+| Load models spread across features | [Model discovery](discovery.md) |
+| Diagnose a connection or a failed write | [Connection probes and database exceptions](databases.md#check-a-session) |
+
+| Integration | Database coverage | Query API |
+| --- | --- | --- |
+| SQLAlchemy | PostgreSQL, SQLite, MySQL, MariaDB, SQL Server, and Oracle | Native statements with an application-supplied async session |
+| Tortoise | PostgreSQL, SQLite, MySQL, MariaDB, SQL Server, and Oracle | Native QuerySets with an application-owned context |
+| Oxyde | PostgreSQL, SQLite, and MySQL | Native Query and model manager with a named pool |
+
+## Quickstart
 
 Use Python 3.13 or later. From the repository checkout, create an environment
-and install the development package with the SQLAlchemy extra and the SQLite driver.
+and install the SQLAlchemy extra and the SQLite driver. The example uses an
+in-memory SQLite database.
 
 ```sh
 python -m venv .venv
@@ -54,6 +74,17 @@ if __name__ == "__main__":
 Running `python orders.py` prints `1 True`. The async session context owns the
 transaction and commits on successful exit.
 
+1. `Engine` owns the connection pool and creates sessions from it. The outer
+   context closes the engine when the application exits.
+2. `Model` declares a table. The `id` and `paid` annotations describe the values
+   read back as Python objects.
+3. `Orders(db)` borrows the session. `sqlite.IdRepo` returns the inserted row,
+   including its generated ID. `Order(paid=True)` supplies only the field to update.
+
+Continue with the [SQLAlchemy guide](sqlalchemy.md) to share a transaction
+across service calls or the [migrations guide](migrations.md) to store persistent
+data across runs.
+
 ## Integrations and extras
 
 | Extra | Adds |
@@ -63,7 +94,10 @@ transaction and commits on successful exit.
 | `sqlalchemy-dishka` | The SQLAlchemy integration and Dishka providers for injection |
 | `sqlalchemy-geo` | The SQLAlchemy integration and GeoAlchemy2 spatial columns |
 | `sqlalchemy-pgvector` | The SQLAlchemy integration and PostgreSQL pgvector columns |
-| `tortoise` | A managed async Tortoise context and its native connection API |
+| `tortoise` | [Tortoise models, native queries, context, and repositories](tortoise.md) |
+| `tortoise-dishka` | An application-scoped Tortoise context provider |
+| `oxyde` | [Oxyde models, named pools, and native migrations](oxyde.md) |
+| `oxyde-dishka` | An application-scoped Oxyde pool provider |
 
 Dialect helpers live under `papilio_db.sqlalchemy.dialects` for PostgreSQL, SQLite,
 MySQL, MariaDB, SQL Server, and Oracle. Choose the appropriate SQLAlchemy URL

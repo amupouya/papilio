@@ -5,6 +5,10 @@ Papilio DB checkout. Set `PAPILIO_DB_URL` for the database you use, then run the
 [shared repository example](#shared-repository-example). The container commands
 start local databases with example credentials.
 
+Allow a new server container to finish initializing before running the
+shared example. The example creates tables and inserts order 1, so use a
+fresh database when repeating it with a persistent target.
+
 | Database | Async driver | Papilio dialect |
 | --- | --- | --- |
 | [SQLite](#sqlite) | `aiosqlite` | `sqlite` |
@@ -213,5 +217,19 @@ from `papilio_db.sqlalchemy.repos`. The same module exports `handle_errors()`,
 a context manager that translates SQLAlchemy pool checkout timeouts,
 unsupported compilation, and result cardinality errors at the call site.
 
-Import shared query helpers such as `values_grid` and `ExecutionOptions` from
-`papilio_db.sqlalchemy.repos`.
+| If the caller needs to handle | Catch |
+| --- | --- |
+| A duplicate or conflicting key | `ConflictExc` |
+| A related row that violates a foreign key | `ForeignKeyExc` |
+| A null or check-constraint violation | `NotNullExc` or `CheckExc` |
+| A missing or ambiguous single-row result | `NoResultExc` or `MultipleResultsExc` |
+| A failed connection or exhausted pool wait | `ConnectionExc` or `PoolTimeoutExc` |
+| A deadlock or serialization failure | `DeadlockExc` or `SerializationExc` |
+
+These types live in `papilio_db.tools.exceptions`. The available diagnostics
+depend on the driver and operation. Tortoise and Oxyde use explicit error
+boundaries around native operations. [Tortoise errors](tortoise.md#optional-dependency-injection-and-errors)
+· [Oxyde errors](oxyde.md#errors-and-write-results)
+
+Import shared query helpers such as `values_grid` and `ExecutionOptions`
+from `papilio_db.sqlalchemy.repos`. [Choose a SQLAlchemy repository](sqlalchemy.md#choose-a-repository-and-result-contract)

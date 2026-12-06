@@ -21,6 +21,8 @@
 
 Define models and repositories in the feature modules that own them. Open the engine at the application boundary and pass the same session to repositories that share a transaction.
 
+[Start learning Papilio DB](docs/README.md) · [Build a feature with SQLAlchemy](docs/sqlalchemy.md) · [Manage schema changes](docs/migrations.md)
+
 ## What you can build
 
 | Integration | What you can build |
@@ -162,6 +164,8 @@ Order 42: paid=True
 ## Choose a database
 
 Papilio DB ships dialect helpers for [PostgreSQL][postgresql], [SQLite][sqlite], [MySQL][mysql], [MariaDB][mariadb], [SQL Server][mssql], and [Oracle][oracle]. Each guide covers driver installation, a connection URL, and a [shared repository example][portable]. [Optional integrations][extras] · [Database capabilities][capabilities]
+
+[Tortoise](docs/tortoise.md) and [Oxyde](docs/oxyde.md) are independently selectable ORM integrations.
 
 ## License
 
