@@ -1,9 +1,9 @@
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from importlib import import_module
 from importlib.util import find_spec
 from pathlib import Path
-from pkgutil import iter_modules
+from pkgutil import walk_packages
 from types import ModuleType
 
 type DiscoverySource = str | Path | ModuleType
@@ -48,8 +48,10 @@ def _from_directory(path: str | Path, pattern: str, base: str | Path) -> list[st
     ]
 
 
-def from_path(path: str | Path, *, base: str | Path = ".") -> list[str]:
-    """Select Python modules under a directory recursively."""
+def from_path(path: str | Path | ModuleType, *, base: str | Path = ".") -> list[str]:
+    """Select Python modules under a package or directory recursively."""
+    if isinstance(path, ModuleType):
+        return [path.__name__, *sorted(_package_names(path))]
     return _from_directory(path, "*.py", base)
 
 
@@ -87,12 +89,16 @@ def _import_file(file: Path) -> ModuleType:
     raise ImportError(f"Discovery source {file} must be on the Python import path.")
 
 
+def _package_names(module: ModuleType) -> Iterator[str]:
+    package_paths: Iterable[str] = getattr(module, "__path__", ())
+    for entry in walk_packages(package_paths, f"{module.__name__}."):
+        yield entry.name
+
+
 def _package_modules(module: ModuleType) -> Iterator[ModuleType]:
     yield module
-    package_paths = getattr(module, "__path__", ())
-    for entry in iter_modules(package_paths, f"{module.__name__}."):
-        child = import_module(entry.name)
-        yield from _package_modules(child)
+    for name in _package_names(module):
+        yield import_module(name)
 
 
 def _path_modules(source: Path) -> Iterator[ModuleType]:

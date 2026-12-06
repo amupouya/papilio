@@ -8,7 +8,7 @@ startup and during migration configuration.
 | Selector | Result |
 | --- | --- |
 | `from_file(path, base=".")` | One dotted module name for a Python file |
-| `from_path(path, base=".")` | Dotted names for Python modules in the directory and its subdirectories |
+| `from_path(package_or_path, base=".")` | Dotted names from an imported package or a directory tree |
 | `find_files(path, filename="db.py", base=".")` | Dotted names for files with that exact filename in the directory tree |
 | `handle(*selections)` | Imported modules in selection order, with duplicate names removed |
 
@@ -47,9 +47,22 @@ print([module.__name__ for module in modules])
 ['shop.billing.models', 'shop.customers.db', 'shop.orders.db']
 ```
 
+For an importable package, pass the package itself.
+
+```python
+from shop import orders
+
+from papilio_db.tools.discovery import from_path, handle
+
+modules = handle(from_path(orders))
+```
+
+Package discovery uses Python's `pkgutil` and includes the package itself.
+Recursive selection may import subpackages to find their child modules.
+
 Directory selections are sorted by path. Use `base` to identify the import
-root that determines the dotted names. The selectors produce names without
-loading the selected modules. `handle()` imports them, so module-level
+root that determines the dotted names. Filesystem selectors produce names
+without loading the selected modules. `handle()` imports them, so module-level
 code runs at that point and import errors propagate.
 
 ## Pass the selection to your integration

@@ -56,3 +56,22 @@ def test_find_files_accepts_exact_names_and_an_explicit_import_root(
     assert find_files(app, filename="db.py", base=source) == []
     with pytest.raises(ValueError, match="Expected a Python filename"):
         find_files(app, filename="*.py", base=source)
+
+
+def test_from_path_accepts_an_imported_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "path", [str(tmp_path), *sys.path])
+    name = f"discovery_{uuid4().hex}"
+    package = tmp_path / name
+    feature = package / "orders"
+    feature.mkdir(parents=True)
+    (package / "__init__.py").touch()
+    (feature / "__init__.py").touch()
+    (feature / "models.py").touch()
+
+    (module,) = handle([name])
+    names = from_path(module)
+    assert names == [name, f"{name}.orders", f"{name}.orders.models"]
+    assert f"{name}.orders.models" not in sys.modules
+    assert [item.__name__ for item in handle(names)] == names
