@@ -113,3 +113,6 @@ The app label is `orders`. Module names, loaded module objects, or a native
 exit. Child tasks can use their inherited context while the owner is active.
 Applications own schema changes and install drivers for non-SQLite databases
 separately.
+
+See the [Tortoise guide](tortoise.md) for typed models, repositories,
+transactions, Dishka, migrations, and the six database backends.
