@@ -9,15 +9,17 @@ from importlib.resources import files
 from sys import modules, stdlib_module_names
 
 before = set(modules)
-import papilio.db
+import papilio_db
 
 loaded = set(modules) - before
 roots = {name.partition('.')[0] for name in loaded}
-assert roots <= stdlib_module_names | {'papilio'}, sorted(roots)
-assert files('papilio').joinpath('py.typed').is_file()
-package = distribution('papilio')
-assert 'db-sqlalchemy' in package.metadata.get_all('Provides-Extra', [])
-assert 'db-sqlalchemy-dishka' in package.metadata.get_all('Provides-Extra', [])
+assert roots <= stdlib_module_names | {'papilio_db'}, sorted(roots)
+assert files('papilio_db').joinpath('py.typed').is_file()
+package = distribution('papilio-db')
+assert all(path.parts[0] != 'papilio' for path in package.files or ())
+assert set(package.metadata.get_all('Provides-Extra', [])) == {
+    'sqlalchemy', 'sqlalchemy-dishka', 'sqlalchemy-geo', 'sqlalchemy-pgvector'
+}
 assert all('; extra ==' in requirement for requirement in package.requires or ())
 assert package.metadata['License-Expression'] == 'MIT'
 """

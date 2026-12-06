@@ -1,7 +1,7 @@
 from asyncio import run
 from pathlib import Path
 
-from papilio.db.sqlalchemy import (
+from papilio_db.sqlalchemy import (
     URL,
     AsyncEngine,
     AsyncSession,
@@ -9,8 +9,8 @@ from papilio.db.sqlalchemy import (
     async_sessionmaker,
     create_async_engine,
 )
-from papilio.db.sqlalchemy.dishka import EngineProvider, make_async_container
-from papilio.db.sqlalchemy.engine import AsyncAdaptedQueuePool
+from papilio_db.sqlalchemy.dishka import EngineProvider, make_async_container
+from papilio_db.sqlalchemy.engine import AsyncAdaptedQueuePool
 
 
 def test_provider_scopes_engine_and_sessions(tmp_path: Path) -> None:

@@ -7,8 +7,8 @@ import pytest
 from anyio import CancelScope
 from sqlalchemy.exc import InvalidRequestError
 
-from papilio.db.sqlalchemy import URL, AsyncSession, Engine, transactions
-from papilio.db.sqlalchemy.dishka import (
+from papilio_db.sqlalchemy import URL, AsyncSession, Engine, transactions
+from papilio_db.sqlalchemy.dishka import (
     EngineProvider,
     FromDishka,
     Provider,
@@ -18,7 +18,7 @@ from papilio.db.sqlalchemy.dishka import (
     provide,  # pyright: ignore[reportUnknownVariableType]
     session,
 )
-from papilio.db.sqlalchemy.engine import AsyncAdaptedQueuePool
+from papilio_db.sqlalchemy.engine import AsyncAdaptedQueuePool
 
 
 class OperationError(Exception):

@@ -1,29 +1,174 @@
-<div align="center">
+<div align="center" dir="rtl">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
-    <img src="assets/logo-light.png" width="600" alt="نشان Papilio">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.webp">
+    <img src="assets/logo-light.webp" width="540" alt="Papilio DB">
   </picture>
-  <h1>Papilio</h1>
-  <p>ابزارهای قابل‌استفادهٔ مجدد برای سرویس‌ها، workerها و برنامه‌های پایتون</p>
-  <p><a href="CHANGELOG.md">6.0.0.dev1</a> · Python 3.13+ · <a href="LICENSE">MIT</a> · <a href="README.md">English</a></p>
+  <h1>Papilio DB</h1>
+  <p>ابزارهای دیتابیس رابطه‌ای برای برنامه‌های ماژولار پایتون</p>
+  <p>ساخته‌شده با <a href="https://www.sqlalchemy.org/">SQLAlchemy</a> و یکپارچه‌سازی اختیاری <a href="https://dishka.readthedocs.io/">Dishka</a></p>
+  <p>
+    <a href="CHANGELOG.md#600dev1"><img alt="نسخهٔ ۶.۰.۰.dev1 مخزن" src="https://img.shields.io/badge/version-6.0.0.dev1-008E77"></a>
+    <a href="https://github.com/amupouya/papilio/actions/workflows/ci.yml"><img alt="وضعیت CI روی main" src="https://github.com/amupouya/papilio/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
+    <a href="docs/README.md"><img alt="پایتون ۳.۱۳ تا ۳.۱۴" src="https://img.shields.io/badge/Python-3.13%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
+    <a href="LICENSE"><img alt="مجوز MIT" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
+  </p>
+  <p>
+    <a href="docs/README.md">مستندات</a> ·
+    <a href="https://github.com/amupouya/papilio/releases">نسخه‌ها</a> ·
+    <a href="README.md">English</a>
+  </p>
 </div>
 
-Papilio کارهایی را که در پروژه‌های پایتون تکرار می‌شوند یک‌جا جمع می‌کند، از
-تراکنش دیتابیس و پیش‌فرض‌های روتر تا اعتبارسنجی ورودی و discovery. هر قابلیت
-مستقیم قابل استفاده خواهد بود. برای منابعی که چرخهٔ عمر دارند، برنامه می‌تواند
-همان منبع را از طریق provider اختیاری Dishka تزریق کند.
+مدل‌ها و repositoryها را در ماژول مربوط به هر قابلیت تعریف کنید. engine را در ورودی برنامه باز کنید و برای repositoryهایی که تراکنش مشترک دارند، همان سشن را پاس بدهید.
 
-## نصب نسخهٔ توسعه
+## قابلیت‌های اصلی
 
-نسخهٔ `6.0.0.dev1` بستهٔ پایه و مسیر import به نام `papilio.db` را دارد.
-APIهای دیتابیس و وب در دست طراحی‌اند. از ریشهٔ مخزن، در یک محیط مجازی با
-پایتون ۳.۱۳ یا جدیدتر، این دستورها را اجرا کنید.
+| یکپارچه‌سازی | کاربرد |
+| --- | --- |
+| [**SQLite**](#اجرای-اولین-کوئری-با-sqlite) | مدل و رابطهٔ تایپ‌دار تعریف کنید، statementهای native را اجرا کنید و مدل را از عملیات نوشتن بگیرید. |
+| [**PostgreSQL**](#ثبت-اولین-سفارش-با-postgresql) | تراکنش اتمیک بین repositoryها داشته باشید، upsert گروهی بزنید و از typeها و ابزارهای کوئری PostgreSQL استفاده کنید. |
+| [**Dishka**][extras] | engine و سشن دیتابیس را با scope مناسب به سرویس‌ها تزریق کنید. |
 
-```sh
-python -m pip install .
-python -I -c "from importlib.metadata import version; import papilio.db; print(version('papilio'))"
+## اجرای اولین کوئری با SQLite
+
+از همین checkout، در محیط پایتون ۳.۱۳ یا ۳.۱۴، گزینهٔ SQLAlchemy و درایور SQLite را نصب کنید. این مثال دیتابیس را در حافظه باز می‌کند.
+
+```bash
+python -m pip install '.[sqlalchemy]' aiosqlite
 ```
 
-خروجی فرمان `6.0.0.dev1` است.
+این مثال را با نام `local_orders.py` ذخیره کنید.
 
-[راهنمای نصب](docs/README.md) · [راهنمای مشارکت](CONTRIBUTING.md)
+```python
+from asyncio import run
+
+from papilio_db.sqlalchemy import Engine
+from papilio_db.sqlalchemy.dialects import sqlite
+from papilio_db.sqlalchemy.orm import Mapped, Model, col
+
+
+class Order(Model):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = col.Int(primary_key=True)
+    paid: Mapped[bool] = col.Bool()
+
+
+class Orders(sqlite.IdRepo[Order]):
+    pass
+
+
+async def main() -> None:
+    async with Engine("sqlite+aiosqlite://") as engine:
+        async with engine.native.begin() as connection:
+            await connection.run_sync(Model.metadata.create_all)
+
+        async with engine.session_factory.begin() as db:
+            orders = Orders(db)
+            created = await orders.create(Order(paid=False))
+            await orders.update_by_id(created.id, Order(paid=True))
+            order = await orders.get_by_id(created.id)
+            assert order is not None
+            print(order.id, order.paid)
+
+
+if __name__ == "__main__":
+    run(main())
+```
+
+```console
+$ python local_orders.py
+1 True
+```
+
+[راهنمای سریع][quickstart] · [مدل و رابطهٔ تایپ‌دار][capabilities] · [یکپارچه‌سازی‌های اختیاری][extras]
+
+## ثبت اولین سفارش با PostgreSQL
+
+این مثال با repository مربوط به PostgreSQL، در یک تراکنش چند سفارش را upsert و یکی از آن‌ها را به‌روز می‌کند. گزینهٔ SQLAlchemy و درایور PostgreSQL را از همین checkout نصب کنید.
+
+```bash
+python -m pip install '.[sqlalchemy]' asyncpg
+```
+
+PostgreSQL محلی را اجرا کنید و منتظر آماده‌شدنش بمانید. اگر نمونهٔ دیگری دارید، `PAPILIO_DB_URL` را روی URL درایور asyncpg آن تنظیم کنید.
+
+```bash
+docker run --rm -d --name papilio-db-postgres \
+  -e POSTGRES_USER=papilio -e POSTGRES_PASSWORD=papilio -e POSTGRES_DB=papilio \
+  -p 127.0.0.1:55432:5432 postgres:17-bookworm
+```
+
+این مثال را با نام `pg_orders.py` ذخیره کنید.
+
+```python
+from asyncio import run
+from os import getenv
+
+from papilio_db.sqlalchemy import Engine, transactions
+from papilio_db.sqlalchemy.dialects import postgresql
+from papilio_db.sqlalchemy.orm import Mapped, Model, col
+
+
+class Order(Model):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = col.Int(primary_key=True)
+    paid: Mapped[bool] = col.Bool()
+
+
+class Orders(postgresql.IdRepo[Order]):
+    pass
+
+
+async def main() -> None:
+    url = getenv(
+        "PAPILIO_DB_URL",
+        "postgresql+asyncpg://papilio:papilio@127.0.0.1:55432/papilio",
+    )
+    async with Engine(url) as engine:
+        async with engine.native.begin() as connection:
+            await connection.run_sync(Model.metadata.create_all)
+
+        async with engine.session() as db:
+            orders = Orders(db)
+            with transactions.use_session(db):
+                async with transactions.atomic():
+                    await orders.upsert_many(
+                        [Order(id=42, paid=False), Order(id=43, paid=True)],
+                        keys=[Order.id],
+                        update=[Order.paid],
+                    )
+                    order = await orders.update_by_id(42, Order(paid=True))
+                    assert order is not None
+                    print(f"Order {order.id}: paid={order.paid}")
+
+
+if __name__ == "__main__":
+    run(main())
+```
+
+```console
+$ python pg_orders.py
+Order 42: paid=True
+```
+
+[تنظیم یکپارچه‌سازی][extras] · [سشن و تراکنش مشترک][capabilities]
+
+## انتخاب دیتابیس
+
+ابزارهای dialect برای PostgreSQL، SQLite، MySQL، MariaDB، SQL Server و Oracle در دسترس‌اند. URL و درایور مربوط به دیتابیس را انتخاب کنید. افزونه‌ها تزریق سشن با Dishka، ستون‌های مکانی و ستون‌های برداری PostgreSQL را پوشش می‌دهند. [راهنمای نصب و گزینه‌ها][extras] · [قابلیت‌های دیتابیس][capabilities]
+
+## مجوز
+
+Papilio DB با [مجوز MIT][license] منتشر می‌شود.
+
+[تغییرات نسخه‌ها][changelog] · [مشارکت][contributing] · [گزارش مشکل][issues]
+
+[quickstart]: docs/README.md
+[extras]: docs/README.md#integrations-and-extras
+[capabilities]: CAPABILITIES.md
+[changelog]: CHANGELOG.md
+[contributing]: CONTRIBUTING.md
+[issues]: https://github.com/amupouya/papilio/issues
+[license]: LICENSE

@@ -7,8 +7,8 @@ from typing import assert_type
 import pytest
 from anyio import CancelScope
 
-from papilio.db.sqlalchemy import URL, AsyncEngine, AsyncSession
-from papilio.db.sqlalchemy.dishka import (
+from papilio_db.sqlalchemy import URL, AsyncEngine, AsyncSession
+from papilio_db.sqlalchemy.dishka import (
     EngineProvider,
     FromDishka,
     Provider,
@@ -18,7 +18,7 @@ from papilio.db.sqlalchemy.dishka import (
     provide,  # pyright: ignore[reportUnknownVariableType]
     session,
 )
-from papilio.db.sqlalchemy.engine import AsyncAdaptedQueuePool
+from papilio_db.sqlalchemy.engine import AsyncAdaptedQueuePool
 
 
 class Repository:
@@ -86,7 +86,7 @@ def test_handler_uses_injected_request_and_preserves_caller_signature(
     def no_reflection(*_args: object, **_kwargs: object) -> None:
         pytest.fail("A method call repeated decoration-time reflection.")
 
-    module = "papilio.db.sqlalchemy.dishka._session"
+    module = "papilio_db.sqlalchemy.dishka._session"
     monkeypatch.setattr(f"{module}.signature", no_reflection)
     monkeypatch.setattr(f"{module}.get_type_hints", no_reflection)
     monkeypatch.setattr(f"{module}.default_parse_dependency", no_reflection)

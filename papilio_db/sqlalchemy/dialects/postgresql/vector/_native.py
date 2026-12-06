@@ -8,7 +8,7 @@ except ModuleNotFoundError as error:
     if error.name != "pgvector":
         raise
     raise ModuleNotFoundError(
-        "Install papilio[db-sqlalchemy-pgvector] to use vector columns.",
+        "Install papilio-db[sqlalchemy-pgvector] to use vector columns.",
         name=error.name,
     ) from error
 

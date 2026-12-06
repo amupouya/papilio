@@ -7,8 +7,8 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy.orm import DeclarativeBase
 
-from papilio.db.sqlalchemy import Engine, insert, select, update
-from papilio.db.sqlalchemy.dialects import (
+from papilio_db.sqlalchemy import Engine, insert, select, update
+from papilio_db.sqlalchemy.dialects import (
     mariadb,
     mssql,
     mysql,
@@ -16,7 +16,7 @@ from papilio.db.sqlalchemy.dialects import (
     postgresql,
     sqlite,
 )
-from papilio.db.sqlalchemy.orm import (
+from papilio_db.sqlalchemy.orm import (
     JSONValue,
     Mapped,
     Model,

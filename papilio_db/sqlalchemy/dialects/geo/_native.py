@@ -5,7 +5,7 @@ except ModuleNotFoundError as error:
     if error.name != "geoalchemy2":
         raise
     raise ModuleNotFoundError(
-        "Install papilio[db-sqlalchemy-geo] to use spatial columns.", name=error.name
+        "Install papilio-db[sqlalchemy-geo] to use spatial columns.", name=error.name
     ) from error
 
 __all__ = ["RasterElement", "WKBElement", "WKTElement", "native"]

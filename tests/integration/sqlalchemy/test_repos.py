@@ -4,11 +4,11 @@ from typing import assert_type, cast
 
 import pytest
 
-from papilio.db.sqlalchemy import Engine, select, transactions
-from papilio.db.sqlalchemy.dialects import sqlite
-from papilio.db.sqlalchemy.orm import Mapped, Model, col, schema
-from papilio.db.sqlalchemy.queries import ExecutionOptions, values_grid
-from papilio.db.sqlalchemy.repos import IdRepo, QueryRepo
+from papilio_db.sqlalchemy import Engine, select, transactions
+from papilio_db.sqlalchemy.dialects import sqlite
+from papilio_db.sqlalchemy.orm import Mapped, Model, col, schema
+from papilio_db.sqlalchemy.queries import ExecutionOptions, values_grid
+from papilio_db.sqlalchemy.repos import IdRepo, QueryRepo
 
 
 class Order(Model):

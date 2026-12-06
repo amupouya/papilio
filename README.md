@@ -1,29 +1,174 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
-    <img src="assets/logo-light.png" width="600" alt="Papilio logo">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.webp">
+    <img src="assets/logo-light.webp" width="540" alt="Papilio DB">
   </picture>
-  <h1>Papilio</h1>
-  <p>Reusable tools for Python services, workers, and applications.</p>
-  <p><a href="CHANGELOG.md">6.0.0.dev1</a> · Python 3.13+ · <a href="LICENSE">MIT</a> · <a href="README.fa.md">فارسی</a></p>
+  <h1>Papilio DB</h1>
+  <p>Relational database tools for modular Python applications.</p>
+  <p>Powered by <a href="https://www.sqlalchemy.org/">SQLAlchemy</a>, with optional <a href="https://dishka.readthedocs.io/">Dishka</a> integration.</p>
+  <p>
+    <a href="CHANGELOG.md#600dev1"><img alt="Repository version 6.0.0.dev1" src="https://img.shields.io/badge/version-6.0.0.dev1-008E77"></a>
+    <a href="https://github.com/amupouya/papilio/actions/workflows/ci.yml"><img alt="CI status on main" src="https://github.com/amupouya/papilio/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
+    <a href="docs/README.md"><img alt="Python 3.13–3.14" src="https://img.shields.io/badge/Python-3.13%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
+    <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
+  </p>
+  <p>
+    <a href="docs/README.md">Documentation</a> ·
+    <a href="https://github.com/amupouya/papilio/releases">Releases</a> ·
+    <a href="README.fa.md">فارسی</a>
+  </p>
 </div>
 
-Papilio brings together tools that recur across Python projects, such as database
-transactions, routing defaults, input validation, and discovery. Each integration
-has a direct API. Where a capability manages a resource, an optional Dishka
-provider will let the application inject that same resource.
+Define models and repositories in the feature modules that own them. Open the engine at the application boundary and pass the same session to repositories that share a transaction.
 
-## Install the development package
+## What you can build
 
-Version `6.0.0.dev1` provides the base package and the `papilio.db` import.
-Database and web APIs are still in development. From a checkout, with Python
-3.13 or newer, run the following in a virtual environment.
+| Integration | What you can build |
+| --- | --- |
+| [**SQLite**](#run-your-first-query-with-sqlite) | Define typed models and relationships, execute native statements, and return models from repository writes. |
+| [**PostgreSQL**](#save-your-first-order-with-postgresql) | Share atomic transactions across repositories, upsert batches, and use PostgreSQL types and query helpers. |
+| [**Dishka**][extras] | Inject the engine and scoped database sessions into application services. |
 
-```sh
-python -m pip install .
-python -I -c "from importlib.metadata import version; import papilio.db; print(version('papilio'))"
+## Run your first query with SQLite
+
+From this checkout, install the SQLAlchemy extra and the SQLite driver in a Python 3.13 or 3.14 environment. The example uses an in-memory database.
+
+```bash
+python -m pip install '.[sqlalchemy]' aiosqlite
 ```
 
-The command prints `6.0.0.dev1`.
+Save this as `local_orders.py`.
 
-[Installation guide](docs/README.md) · [Contributing](CONTRIBUTING.md)
+```python
+from asyncio import run
+
+from papilio_db.sqlalchemy import Engine
+from papilio_db.sqlalchemy.dialects import sqlite
+from papilio_db.sqlalchemy.orm import Mapped, Model, col
+
+
+class Order(Model):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = col.Int(primary_key=True)
+    paid: Mapped[bool] = col.Bool()
+
+
+class Orders(sqlite.IdRepo[Order]):
+    pass
+
+
+async def main() -> None:
+    async with Engine("sqlite+aiosqlite://") as engine:
+        async with engine.native.begin() as connection:
+            await connection.run_sync(Model.metadata.create_all)
+
+        async with engine.session_factory.begin() as db:
+            orders = Orders(db)
+            created = await orders.create(Order(paid=False))
+            await orders.update_by_id(created.id, Order(paid=True))
+            order = await orders.get_by_id(created.id)
+            assert order is not None
+            print(order.id, order.paid)
+
+
+if __name__ == "__main__":
+    run(main())
+```
+
+```console
+$ python local_orders.py
+1 True
+```
+
+[Quickstart][quickstart] · [Typed models and relationships][capabilities] · [Optional integrations][extras]
+
+## Save your first order with PostgreSQL
+
+The example uses a PostgreSQL repository to upsert a batch and update one order in the same transaction. Install the SQLAlchemy extra and the PostgreSQL driver from this checkout.
+
+```bash
+python -m pip install '.[sqlalchemy]' asyncpg
+```
+
+Start a local PostgreSQL instance and wait for it to be ready. If you already have one, set `PAPILIO_DB_URL` to its asyncpg URL.
+
+```bash
+docker run --rm -d --name papilio-db-postgres \
+  -e POSTGRES_USER=papilio -e POSTGRES_PASSWORD=papilio -e POSTGRES_DB=papilio \
+  -p 127.0.0.1:55432:5432 postgres:17-bookworm
+```
+
+Save this as `pg_orders.py`.
+
+```python
+from asyncio import run
+from os import getenv
+
+from papilio_db.sqlalchemy import Engine, transactions
+from papilio_db.sqlalchemy.dialects import postgresql
+from papilio_db.sqlalchemy.orm import Mapped, Model, col
+
+
+class Order(Model):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = col.Int(primary_key=True)
+    paid: Mapped[bool] = col.Bool()
+
+
+class Orders(postgresql.IdRepo[Order]):
+    pass
+
+
+async def main() -> None:
+    url = getenv(
+        "PAPILIO_DB_URL",
+        "postgresql+asyncpg://papilio:papilio@127.0.0.1:55432/papilio",
+    )
+    async with Engine(url) as engine:
+        async with engine.native.begin() as connection:
+            await connection.run_sync(Model.metadata.create_all)
+
+        async with engine.session() as db:
+            orders = Orders(db)
+            with transactions.use_session(db):
+                async with transactions.atomic():
+                    await orders.upsert_many(
+                        [Order(id=42, paid=False), Order(id=43, paid=True)],
+                        keys=[Order.id],
+                        update=[Order.paid],
+                    )
+                    order = await orders.update_by_id(42, Order(paid=True))
+                    assert order is not None
+                    print(f"Order {order.id}: paid={order.paid}")
+
+
+if __name__ == "__main__":
+    run(main())
+```
+
+```console
+$ python pg_orders.py
+Order 42: paid=True
+```
+
+[Configure your integration][extras] · [Share sessions and transactions][capabilities]
+
+## Choose a database
+
+Papilio DB ships dialect helpers for PostgreSQL, SQLite, MySQL, MariaDB, SQL Server, and Oracle. Choose the SQLAlchemy URL and install the driver for your database. The extras cover Dishka session injection, spatial columns, and PostgreSQL vector columns. [Installation and supported extras][extras] · [Database capabilities][capabilities]
+
+## License
+
+Papilio DB is distributed under the [MIT License][license].
+
+[Changelog][changelog] · [Contributing][contributing] · [Report an issue][issues]
+
+[quickstart]: docs/README.md
+[extras]: docs/README.md#integrations-and-extras
+[capabilities]: CAPABILITIES.md
+[changelog]: CHANGELOG.md
+[contributing]: CONTRIBUTING.md
+[issues]: https://github.com/amupouya/papilio/issues
+[license]: LICENSE

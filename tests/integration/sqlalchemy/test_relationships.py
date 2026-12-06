@@ -6,9 +6,9 @@ from typing import assert_type
 import pytest
 from sqlalchemy.exc import IntegrityError, InvalidRequestError
 
-from papilio.db.sqlalchemy import Engine, insert, select
-from papilio.db.sqlalchemy.dialects import postgresql
-from papilio.db.sqlalchemy.orm import (
+from papilio_db.sqlalchemy import Engine, insert, select
+from papilio_db.sqlalchemy.dialects import postgresql
+from papilio_db.sqlalchemy.orm import (
     Mapped,
     Model,
     col,

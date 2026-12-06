@@ -4,7 +4,7 @@ from typing import assert_type
 
 import pytest
 
-from papilio.db.sqlalchemy import (
+from papilio_db.sqlalchemy import (
     URL,
     AsyncEngine,
     SyncEngine,
@@ -13,7 +13,7 @@ from papilio.db.sqlalchemy import (
     open_async_engine,
     open_engine,
 )
-from papilio.db.sqlalchemy.engine import AsyncAdaptedQueuePool, NullPool
+from papilio_db.sqlalchemy.engine import AsyncAdaptedQueuePool, NullPool
 
 
 def test_async_scope_closes_owned_engine_after_cancellation(tmp_path: Path) -> None:

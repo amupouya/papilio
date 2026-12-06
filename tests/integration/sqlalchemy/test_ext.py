@@ -1,22 +1,22 @@
 from asyncio import run
 from typing import assert_type
 
-from papilio.db.sqlalchemy import Engine, select
-from papilio.db.sqlalchemy.dialects import (
+from papilio_db.sqlalchemy import Engine, select
+from papilio_db.sqlalchemy.dialects import (
     mssql,
     mysql,
     oracle,
     postgresql,
     sqlite,
 )
-from papilio.db.sqlalchemy.dialects.mariadb import geo as maria_geo
-from papilio.db.sqlalchemy.dialects.mssql import geo as sqlserver_geo
-from papilio.db.sqlalchemy.dialects.mysql import geo as mysql_geo
-from papilio.db.sqlalchemy.dialects.oracle import vector as ora_vector
-from papilio.db.sqlalchemy.dialects.postgresql import ext, geo, vector
-from papilio.db.sqlalchemy.dialects.sqlite import geo as sqlite_geo
-from papilio.db.sqlalchemy.dialects.sqlite import json
-from papilio.db.sqlalchemy.orm import Mapped, Model, col, schema
+from papilio_db.sqlalchemy.dialects.mariadb import geo as maria_geo
+from papilio_db.sqlalchemy.dialects.mssql import geo as sqlserver_geo
+from papilio_db.sqlalchemy.dialects.mysql import geo as mysql_geo
+from papilio_db.sqlalchemy.dialects.oracle import vector as ora_vector
+from papilio_db.sqlalchemy.dialects.postgresql import ext, geo, vector
+from papilio_db.sqlalchemy.dialects.sqlite import geo as sqlite_geo
+from papilio_db.sqlalchemy.dialects.sqlite import json
+from papilio_db.sqlalchemy.orm import Mapped, Model, col, schema
 
 
 def test_permuted_column_uses_the_caller_sequence() -> None:

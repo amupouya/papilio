@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   package:
-    name: Python ${{ matrix.python-version }}
+    name: Papilio DB on Python ${{ matrix.python-version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -43,6 +43,7 @@ jobs:
           python -m twine check --strict dist/*
       - name: Test the installed wheel
         run: |
-          python -m pip install dist/*.whl
+          wheels=(dist/*.whl)
+          python -m pip install "${wheels[0]}[sqlalchemy-dishka,sqlalchemy-geo,sqlalchemy-pgvector]"
           cd "$RUNNER_TEMP"
           python -I -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests"

@@ -23,7 +23,7 @@ except ModuleNotFoundError as error:
     if error.name != "sqlalchemy":
         raise
     raise ModuleNotFoundError(
-        "Install papilio[db-sqlalchemy] to use the SQLAlchemy integration.",
+        "Install papilio-db[sqlalchemy] to use the SQLAlchemy integration.",
         name=error.name,
     ) from error
 

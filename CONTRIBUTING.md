@@ -1,4 +1,4 @@
-# Contributing to Papilio
+# Contributing to Papilio DB
 
 Pick a capability and agree on the caller, public imports, resource ownership
 and acceptance checks before implementing it. The [capability inventory](CAPABILITIES.md)
