@@ -15,6 +15,7 @@ from tortoise.models import Model
 
 from papilio_db.tools.discovery import find_files
 from papilio_db.tortoise.context import TortoiseConfig, TortoiseContext, open_context
+from papilio_db.tortoise.context._native import SQLClient
 
 URL = "sqlite://:memory:"
 MODULES = {"models": [__name__]}
@@ -26,11 +27,9 @@ class Entry(Model):
 
 
 async def query(context: TortoiseContext, sql: str) -> list[dict[str, object]]:
-    db = context.db()
-    return cast(
-        list[dict[str, object]],
-        await db.execute_query_dict(sql),  # pyright: ignore[reportUnknownMemberType]
-    )
+    db = cast(SQLClient[object], context.db())
+    rows = await db.execute_query_dict(sql)
+    return rows
 
 
 def test_open_context_uses_native_configuration_without_creating_tables() -> None:
