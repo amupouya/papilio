@@ -12,8 +12,12 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = []
 
+[project.scripts]
+papilio-alembic = "alembic.config:main"
+
 [project.optional-dependencies]
 sqlalchemy = ["SQLAlchemy[asyncio]>=2.0.49,<2.1", "anyio>=4,<5"]
+sqlalchemy-alembic = ["papilio-db[sqlalchemy]", "alembic>=1.18.4,<2"]
 sqlalchemy-dishka = ["papilio-db[sqlalchemy]", "dishka>=1.8,<2"]
 sqlalchemy-geo = ["papilio-db[sqlalchemy]", "GeoAlchemy2>=0.20,<0.22"]
 sqlalchemy-pgvector = ["papilio-db[sqlalchemy]", "pgvector>=0.4.2,<0.5"]
@@ -23,6 +27,7 @@ test = [
     "pytest>=9,<10",
     "SQLAlchemy[asyncio]>=2.0.49,<2.1",
     "aiosqlite>=0.20,<1",
+    "alembic>=1.18.4,<2",
     "anyio>=4,<5",
     "dishka>=1.8,<2",
     "GeoAlchemy2>=0.20,<0.22",

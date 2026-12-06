@@ -20,9 +20,11 @@ assert files('papilio_db').joinpath('py.typed').is_file()
 package = distribution('papilio-db')
 assert all(path.parts[0] != 'papilio' for path in package.files or ())
 assert set(package.metadata.get_all('Provides-Extra', [])) == {
-    'sqlalchemy', 'sqlalchemy-dishka', 'sqlalchemy-geo', 'sqlalchemy-pgvector'
+    'sqlalchemy', 'sqlalchemy-alembic', 'sqlalchemy-dishka', 'sqlalchemy-geo',
+    'sqlalchemy-pgvector',
 }
 assert all('; extra ==' in requirement for requirement in package.requires or ())
 assert package.metadata['License-Expression'] == 'MIT'
+assert package.entry_points.select(group='console_scripts', name='papilio-alembic')
 """
     run([executable, "-I", "-c", script], check=True)

@@ -11,10 +11,10 @@ model fields, and transaction boundaries.
 | Models and schema | Declare typed common or dialect-specific columns, foreign keys, relationships, and loader options. |
 | Statements and repositories | Run native statements, use model-based writes and typed reads, and compose single-row and batch operations through a caller-owned session. |
 | Dialect helpers | Use database-specific column types and statement builders. PostgreSQL and SQLite repositories can return affected models. |
+| Migrations | Use Alembic commands with async drivers and generate PostgreSQL extension prerequisites. [Migration guide](docs/migrations.md) |
 | Optional integrations | Use Dishka providers, spatial columns, or PostgreSQL vector columns through the corresponding extra. |
 
-Alembic migration support is planned as a separate increment. Other ORMs can
-have independently selectable integrations when their usage is designed and
-verified.
+Other ORMs can have independently selectable integrations when their usage
+is designed and verified.
 
 [Installation and quickstart](docs/README.md)

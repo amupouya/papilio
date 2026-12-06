@@ -59,6 +59,7 @@ transaction and commits on successful exit.
 | Extra | Adds |
 | --- | --- |
 | `sqlalchemy` | Engines, pools, sessions, transactions, models, and repositories |
+| `sqlalchemy-alembic` | [Alembic migrations with async drivers](migrations.md) |
 | `sqlalchemy-dishka` | The SQLAlchemy integration and Dishka providers for injection |
 | `sqlalchemy-geo` | The SQLAlchemy integration and GeoAlchemy2 spatial columns |
 | `sqlalchemy-pgvector` | The SQLAlchemy integration and PostgreSQL pgvector columns |

@@ -44,6 +44,6 @@ jobs:
       - name: Test the installed wheel
         run: |
           wheels=(dist/*.whl)
-          python -m pip install "${wheels[0]}[sqlalchemy-dishka,sqlalchemy-geo,sqlalchemy-pgvector]"
+          python -m pip install "${wheels[0]}[sqlalchemy-alembic,sqlalchemy-dishka,sqlalchemy-geo,sqlalchemy-pgvector]"
           cd "$RUNNER_TEMP"
           python -I -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests"
