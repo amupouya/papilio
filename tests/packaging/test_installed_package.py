@@ -10,7 +10,9 @@ from sys import modules, stdlib_module_names
 
 before = set(modules)
 import papilio_db
+from papilio_db.tools.exceptions import ConflictExc
 
+assert issubclass(ConflictExc, Exception)
 loaded = set(modules) - before
 roots = {name.partition('.')[0] for name in loaded}
 assert roots <= stdlib_module_names | {'papilio_db'}, sorted(roots)
