@@ -7,7 +7,7 @@
   <p>ابزارهای دیتابیس رابطه‌ای برای برنامه‌های ماژولار پایتون</p>
   <p>ساخته‌شده با <a href="https://www.sqlalchemy.org/">SQLAlchemy</a> و یکپارچه‌سازی اختیاری <a href="https://dishka.readthedocs.io/">Dishka</a></p>
   <p>
-    <a href="https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md#601"><img alt="نسخهٔ ۶.۰.۱ مخزن" src="https://img.shields.io/badge/version-6.0.1-008E77"></a>
+    <a href="https://pypi.org/project/papilio-db/"><img alt="نسخهٔ منتشرشده در PyPI" src="https://img.shields.io/pypi/v/papilio-db?color=008E77"></a>
     <a href="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml"><img alt="وضعیت CI روی main" src="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
     <a href="https://github.com/amupouya/papilio-db/blob/main/docs/README.md"><img alt="پایتون ۳.۱۳ تا ۳.۱۴" src="https://img.shields.io/badge/Python-3.13%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
     <a href="https://github.com/amupouya/papilio-db/blob/main/LICENSE"><img alt="مجوز MIT" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
@@ -15,6 +15,7 @@
   <p>
     <a href="https://github.com/amupouya/papilio-db/blob/main/docs/README.md">مستندات</a> ·
     <a href="https://github.com/amupouya/papilio-db/releases">نسخه‌ها</a> ·
+    <a href="https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md">تغییرات</a> ·
     <a href="https://github.com/amupouya/papilio-db/blob/main/README.md">English</a>
   </p>
 </div>
@@ -166,6 +167,16 @@ Order 42: paid=True
 ابزارهای dialect برای [PostgreSQL][postgresql]، [SQLite][sqlite]، [MySQL][mysql]، [MariaDB][mariadb]، [SQL Server][mssql] و [Oracle][oracle] در دسترس‌اند. راهنمای هر دیتابیس نصب درایور، URL اتصال و [مثال مشترک repository][portable] را پوشش می‌دهد. [یکپارچه‌سازی‌های اختیاری][extras] · [قابلیت‌های دیتابیس][capabilities]
 
 [Tortoise](https://github.com/amupouya/papilio-db/blob/main/docs/tortoise.md) و [یکپارچه‌سازی آزمایشی Oxyde](https://github.com/amupouya/papilio-db/blob/main/docs/oxyde.md) جداگانه قابل نصب‌اند.
+
+## مجموعهٔ Papilio
+
+| پروژه | کاربرد |
+| --- | --- |
+| [Papilio API](https://github.com/amupouya/papilio-api/blob/main/README.fa.md) | ساخت API با FastAPI و Litestar، کنترلرها، اعتبارسنجی و پاسخ‌های استاندارد |
+| [Papilio Tasks](https://github.com/amupouya/papilio-tasks/blob/main/README.fa.md) | تسک‌های پس‌زمینه، زمان‌بندی و مصرف رویدادها |
+| [Papilio Tools](https://github.com/amupouya/papilio-tools/blob/main/README.fa.md) | خواندن و نوشتن فایل، تنظیمات، بومی‌سازی و کش |
+
+[اطلاعیهٔ نسخه‌ها در تلگرام](https://t.me/papilio_framework)
 
 ## مجوز
 
