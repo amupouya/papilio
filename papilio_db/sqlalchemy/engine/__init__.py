@@ -16,6 +16,7 @@ from ._native import (
     event,
     make_url,
 )
+from ._options import EngineOptions
 
 __all__ = [
     "URL",
@@ -25,6 +26,7 @@ __all__ = [
     "AsyncEngine",
     "AsyncSession",
     "Engine",
+    "EngineOptions",
     "NullPool",
     "Pool",
     "SessionOptions",

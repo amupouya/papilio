@@ -1,13 +1,15 @@
 from asyncio import CancelledError, create_task, shield
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Unpack
 
 from .._internal._exceptions import enable_exceptions
 from ._native import URL, AsyncEngine, create_async_engine
+from ._options import EngineOptions
 
 
 def create_managed_async_engine(
-    source: str | URL | AsyncEngine, options: Mapping[str, object]
+    source: str | URL | AsyncEngine, options: EngineOptions
 ) -> tuple[AsyncEngine, bool]:
     if isinstance(source, AsyncEngine):
         if options:
@@ -29,7 +31,7 @@ async def dispose_async_engine(engine: AsyncEngine) -> None:
 
 @asynccontextmanager
 async def open_async_engine(
-    source: str | URL | AsyncEngine, /, **options: object
+    source: str | URL | AsyncEngine, /, **options: Unpack[EngineOptions]
 ) -> AsyncGenerator[AsyncEngine]:
     """Dispose an async engine created from a URL, or borrow an existing engine."""
     engine, owned = create_managed_async_engine(source, options)

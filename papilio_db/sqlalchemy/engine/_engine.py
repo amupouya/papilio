@@ -1,9 +1,10 @@
 from types import TracebackType
-from typing import Self
+from typing import Self, Unpack
 
 from .._internal._session import AsyncSession, SessionOptions
 from ._lifecycle import create_managed_async_engine, dispose_async_engine
 from ._native import URL, AsyncEngine, async_sessionmaker
+from ._options import EngineOptions
 
 
 class Engine:
@@ -15,7 +16,7 @@ class Engine:
         /,
         *,
         session_options: SessionOptions | None = None,
-        **engine_options: object,
+        **engine_options: Unpack[EngineOptions],
     ) -> None:
         engine, self._owns_engine = create_managed_async_engine(source, engine_options)
         self._native = engine

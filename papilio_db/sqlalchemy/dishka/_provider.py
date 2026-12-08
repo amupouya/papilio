@@ -1,10 +1,12 @@
 from collections.abc import AsyncIterator
+from typing import Unpack
 
 from ..engine import (
     URL,
     AsyncEngine,
     AsyncSession,
     Engine,
+    EngineOptions,
     SessionOptions,
     async_sessionmaker,
 )
@@ -25,7 +27,7 @@ class EngineProvider(Provider):
         *,
         component: str | None = None,
         session_options: SessionOptions | None = None,
-        **engine_options: object,
+        **engine_options: Unpack[EngineOptions],
     ) -> None:
         super().__init__(component=component)
         self._source = source

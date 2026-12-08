@@ -19,6 +19,12 @@ so its owner controls disposal. Use `engine.native` for operations that need a
 native connection, such as schema setup. Use `open_async_engine()` when
 working directly with native connections.
 
+For a database URL that uses a queue pool, pass native SQLAlchemy settings
+through the same constructor, for example
+`Engine(url, pool_pre_ping=True, pool_size=10)`. Use
+`papilio_db.sqlalchemy.EngineOptions` when storing those settings in a
+separate dictionary. Driver-specific values still go in `connect_args`.
+
 Use `async with engine.session() as db` to open a session and own transaction
 boundaries yourself. Use `async with engine.session_factory.begin() as db`
 to commit on successful exit and roll back on error. Keep concurrent tasks
