@@ -1,12 +1,13 @@
 from asyncio import run
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Unpack, cast
 
 from ..._internal.discovery import DiscoverySource
 from ..engine._lifecycle import dispose_async_engine
 from ..engine._native import NullPool
 from ._discovery import migration_metadata
 from ._native import URL, Connection, MetaData, async_engine_from_config, context
+from ._options import MigrationOptions
 from .dialects import configure_dialect
 
 
@@ -37,27 +38,28 @@ def run_migrations(
     *,
     url: str | URL | None = None,
     discover: DiscoverySource | Sequence[DiscoverySource] = (),
-    **options: Any,
+    **options: Unpack[MigrationOptions],
 ) -> None:
     """Run the active Alembic command from an application's env.py."""
     config = context.config
-    options["target_metadata"] = migration_metadata(target_metadata, discover)
+    configured = cast("dict[str, Any]", options)
+    configured["target_metadata"] = migration_metadata(target_metadata, discover)
 
     if context.is_offline_mode():
-        options.setdefault("literal_binds", True)
-        options.setdefault("dialect_opts", {"paramstyle": "named"})
+        configured.setdefault("literal_binds", True)
+        configured.setdefault("dialect_opts", {"paramstyle": "named"})
         offline_url = (
             url if url is not None else config.get_main_option("sqlalchemy.url")
         )
-        _migrate(url=offline_url, **options)
+        _migrate(url=offline_url, **configured)
         return
 
     connection = config.attributes.get("connection")
     if connection is not None:
-        _online(connection, options)
+        _online(connection, configured)
         return
 
     settings: dict[str, Any] = config.get_section(config.config_ini_section, {})
     if url is not None:
         settings["sqlalchemy.url"] = url
-    run(_connect(settings, options))
+    run(_connect(settings, configured))
