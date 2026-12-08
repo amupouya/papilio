@@ -7,7 +7,7 @@
   <p>Relational database tools for modular Python applications.</p>
   <p>Powered by <a href="https://www.sqlalchemy.org/">SQLAlchemy</a>, with optional <a href="https://dishka.readthedocs.io/">Dishka</a> integration.</p>
   <p>
-    <a href="https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md#601"><img alt="Repository version 6.0.1" src="https://img.shields.io/badge/version-6.0.1-008E77"></a>
+    <a href="https://github.com/amupouya/papilio-db/blob/main/CHANGELOG.md#602"><img alt="Repository version 6.0.2" src="https://img.shields.io/badge/version-6.0.2-008E77"></a>
     <a href="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml"><img alt="CI status on main" src="https://github.com/amupouya/papilio-db/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
     <a href="https://github.com/amupouya/papilio-db/blob/main/docs/README.md"><img alt="Python 3.13–3.14" src="https://img.shields.io/badge/Python-3.13%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
     <a href="https://github.com/amupouya/papilio-db/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>

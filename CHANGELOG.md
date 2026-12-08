@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.0.2
+
+- Expose native SQLAlchemy engine, mapped-column, and Alembic options to type checkers, while preserving driver- and dialect-specific keywords.
+
 ## 6.0.1
 
 - Accept an imported Python package in `papilio_db.tools.discovery.from_path()`.
