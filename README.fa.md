@@ -170,16 +170,6 @@ Order 42: paid=True
 
 [Tortoise](https://github.com/amupouya/papilio-db/blob/main/docs/tortoise.md) و [یکپارچه‌سازی آزمایشی Oxyde](https://github.com/amupouya/papilio-db/blob/main/docs/oxyde.md) جداگانه قابل نصب‌اند.
 
-## مجموعهٔ Papilio
-
-| پروژه | کاربرد |
-| --- | --- |
-| [Papilio API](https://github.com/amupouya/papilio-api/blob/main/README.fa.md) | ساخت API با FastAPI و Litestar، کنترلرها، اعتبارسنجی و پاسخ‌های استاندارد |
-| [Papilio Tasks](https://github.com/amupouya/papilio-tasks/blob/main/README.fa.md) | تسک‌های پس‌زمینه، زمان‌بندی و مصرف رویدادها |
-| [Papilio Tools](https://github.com/amupouya/papilio-tools/blob/main/README.fa.md) | خواندن و نوشتن فایل، تنظیمات، بومی‌سازی و کش |
-
-[اطلاعیهٔ نسخه‌ها در تلگرام](https://t.me/papilio_framework)
-
 ## مجوز
 
 Papilio DB با [مجوز MIT][license] منتشر می‌شود.

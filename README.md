@@ -170,16 +170,6 @@ Papilio DB ships dialect helpers for [PostgreSQL][postgresql], [SQLite][sqlite],
 
 [Tortoise](https://github.com/amupouya/papilio-db/blob/main/docs/tortoise.md) and the experimental [Oxyde integration](https://github.com/amupouya/papilio-db/blob/main/docs/oxyde.md) are independently installable.
 
-## Papilio ecosystem
-
-| Project | Use it for |
-| --- | --- |
-| [Papilio API](https://github.com/amupouya/papilio-api) | HTTP APIs, controllers, validation, and responses for FastAPI and Litestar. |
-| [Papilio Tasks](https://github.com/amupouya/papilio-tasks) | Background jobs, scheduled work, and event consumers. |
-| [Papilio Tools](https://github.com/amupouya/papilio-tools) | File I/O, settings, localization, and caching. |
-
-[Release announcements on Telegram](https://t.me/papilio_framework)
-
 ## License
 
 Papilio DB is distributed under the [MIT License][license].
